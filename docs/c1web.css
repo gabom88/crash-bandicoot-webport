@@ -440,7 +440,11 @@ body.editing-touch #menu-btn { visibility: hidden; }
 
 
 /* ---------- c1 additions to the template ---------- */
-:root { --side: 0px; /* width taken by the debug panel */ }
+:root { --side: 0px; /* width taken by the debug panel */
+  /* game area: own background (original jungle-night tile) and frame */
+  --game-bg: #0d140c; --game-bg-image: url(img/launcher/bg-jungle.svg); --game-bg-size: 160px 160px;
+  --frame-w: clamp(4px, 1vmin, 9px); --frame-color: #6b3a14; --frame-edge: #e08a3c;
+  --screen-x: 0; --screen-y: 0; --screen-s: 1; }
 a { color: var(--accent-2); }
 /* Title as text (the game's logo is not shipped with the port). */
 .logo { display: grid; justify-items: center; line-height: 1; }
@@ -529,21 +533,43 @@ body.debug-on #menu-btn { left: calc((100vw - var(--side)) / 2); }
 
 /* ---------- game page ---------- */
 body.playing { overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
-  -webkit-touch-callout: none; background: #000; }
+  -webkit-touch-callout: none; }
+/* the game area's own background: a fixed layer behind everything (the body
+   has no height of its own while playing, so it cannot carry it) */
+body.playing::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--game-bg) var(--game-bg-image) repeat 0 0 / var(--game-bg-size); }
 
-/* The game is always 4:3. Landscape: as large as fits, centred. */
-#canvas { position: fixed; left: calc((100vw - var(--side)) / 2); top: 50%; transform: translate(-50%, -50%);
-  width: min(100vw - var(--side), 133.333vh); height: min((100vw - var(--side)) * .75, 100vh);
-  width: min(100vw - var(--side), 133.333dvh); height: min((100vw - var(--side)) * .75, 100dvh);
-  display: block; background: #000; outline: none; touch-action: none; }
+/* The game area. "Adjust screen" moves it (--screen-x/y, fractions of the
+   window) and sizes it (--screen-s); a frame goes round it. */
+#canvas { --sw: min(100vw - var(--side), 133.333dvh); --sh: min((100vw - var(--side)) * .75, 100dvh);
+  position: fixed; left: calc((100vw - var(--side)) / 2 + var(--screen-x) * 100vw); top: calc(50% + var(--screen-y) * 100dvh);
+  transform: translate(-50%, -50%);
+  width: calc(var(--sw) * var(--screen-s)); height: calc(var(--sh) * var(--screen-s));
+  display: block; background: #000; outline: none; touch-action: none;
+  box-shadow: 0 0 0 1px var(--frame-edge), 0 0 0 var(--frame-w) var(--frame-color), 0 0 0 calc(var(--frame-w) + 1px) var(--frame-edge), 0 10px 40px #000c; }
 /* Fill mode: the whole window; the engine then shows more of the scene at
    the sides. Never narrower than 4:3. */
-body.wide #canvas { width: calc(100vw - var(--side)); height: min(100vh, (100vw - var(--side)) * .75);
-  height: min(100dvh, (100vw - var(--side)) * .75); }
+body.wide #canvas { --sw: calc(100vw - var(--side)); --sh: min(100dvh, (100vw - var(--side)) * .75); }
+/* At full size the frame would only eat the picture's edge. */
+body.wide #canvas.full { box-shadow: none; }
 /* Portrait play: the game sits in a 4:3 band at the top, controls below. */
-body.portrait-play { background: #101014; }
-body.portrait-play #canvas { top: var(--safe-t); transform: translateX(-50%);
-  width: min(100vw, 69.333vh); height: min(75vw, 52vh); }
+body.portrait-play #canvas { --sw: min(100vw, 69.333dvh); --sh: min(75vw, 52dvh);
+  top: calc(var(--safe-t) + var(--screen-y) * 100dvh); transform: translateX(-50%); }
+#screen-edit-layer { position: fixed; inset: 0; z-index: 32; cursor: move; touch-action: none; background: #00000026; }
+body.screen-editing #canvas { outline: 2px dashed var(--accent-a60); outline-offset: calc(var(--frame-w) + 4px); }
+body.screen-editing #menu-btn, body.screen-editing #touch-layer { visibility: hidden; }
+#screen-editor { position: fixed; z-index: 35; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%);
+  width: min(520px, calc(100vw - 24px - var(--safe-l) - var(--safe-r))); font-size: 14px;
+  background: color-mix(in srgb, var(--card) 95%, transparent); border: 1px solid var(--line-2); border-radius: 16px;
+  box-shadow: 0 16px 50px #000a; padding: 10px 14px; }
+#screen-editor .hint { margin: 2px 0 6px; font-size: 12.5px; color: var(--muted); }
+#screen-editor button { min-height: 38px; padding-block: .35rem; }
+#se-size { width: min(220px, 50vw); }
+#se-size-value { min-width: 3.2em; font-weight: 700; color: var(--accent-2); }
+.se-nudge button { min-width: 44px; }
+.ed-handle { display: flex; align-items: center; gap: .55rem; margin: -10px -14px 6px; padding: 8px 14px;
+  border-bottom: 1px solid var(--line-2); border-radius: 16px 16px 0 0; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.ed-grip { width: 14px; height: 14px; background: radial-gradient(circle, var(--accent) 1.4px, transparent 1.6px) 0 0 / 5px 5px; }
 
 #link-bar { position: fixed; z-index: 45; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 12px;

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <!-- Background tile behind the game: jungle night leaves (original art). -->
+  <rect width="160" height="160" fill="#0d140c"/>
+  <g fill="#1b3522">
+    <path d="M10 70 C30 30 70 26 86 34 C66 58 38 74 10 70 Z"/>
+    <path d="M96 150 C110 112 146 100 160 104 C150 132 124 150 96 150 Z"/>
+    <path d="M0 104 C14 112 30 132 26 158 C10 146 0 126 0 104 Z"/>
+    <path d="M160 104 C160 104 160 104 160 104 Z"/>
+    <path d="M112 20 C130 6 152 10 160 18 C146 34 126 34 112 20 Z"/>
+  </g>
+  <g fill="none" stroke="#28492f" stroke-width="2" stroke-linecap="round">
+    <path d="M14 68 C40 52 62 42 84 35"/>
+    <path d="M100 148 C120 128 140 112 158 105"/>
+    <path d="M115 20 C130 16 146 16 158 18"/>
+  </g>
+  <g fill="#2a1a0e" opacity=".55">
+    <circle cx="60" cy="118" r="2.2"/><circle cx="132" cy="62" r="1.8"/><circle cx="34" cy="16" r="1.6"/>
+  </g>
+  <g fill="#ff8a1f" opacity=".1"><circle cx="70" cy="110" r="22"/></g>
+</svg>

@@ -24,7 +24,7 @@ Everything stays in your browser.
 | Jump (✕) | Space |
 | Spin (□ / ○) | N / M |
 | Start | Enter |
-| Pause menu | Tab |
+| Pause menu | Esc (can be changed) |
 | Debug panel | F2 |
 
 Keys can be changed in *Keyboard and gamepads*.

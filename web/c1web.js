@@ -1172,15 +1172,17 @@
     ['up', 'D-pad up'], ['down', 'D-pad down'], ['left', 'D-pad left'], ['right', 'D-pad right'],
     ['cross', '✕ Jump'], ['square', '□ Spin'], ['circle', '○ Spin'], ['triangle', '△'],
     ['start', 'Start'], ['select', 'Select'],
-    ['l1', 'L1'], ['r1', 'R1'], ['l2', 'L2'], ['r2', 'R2']
+    ['l1', 'L1'], ['r1', 'R1'], ['l2', 'L2'], ['r2', 'R2'],
+    ['menu', 'Pause menu']
   ];
   var DEFAULT_BINDS = {
     up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
     cross: 'Space', square: 'KeyN', circle: 'KeyM', triangle: 'KeyB',
     start: 'Enter', select: 'Backspace',
-    l1: 'KeyQ', r1: 'KeyE', l2: 'Digit1', r2: 'Digit3'
+    l1: 'KeyQ', r1: 'KeyE', l2: 'Digit1', r2: 'Digit3',
+    menu: 'Escape' /* not a pad button: opens the launcher's pause menu */
   };
-  var RESERVED_CODES = ['Escape', 'F2', 'Tab']; /* cancel a binding / debug panel / pause menu */
+  var RESERVED_CODES = ['F2', 'Tab']; /* debug panel / moves the browser focus */
   var binds = Object.assign({}, DEFAULT_BINDS);
   try { Object.assign(binds, JSON.parse(localStorage.getItem(BINDS_KEY) || '{}')); } catch (_) { /* defaults */ }
   var waitingFor = null; /* pad button whose key is being chosen */
@@ -1201,7 +1203,7 @@
   }
 
   function buttonForCode(code) {
-    for (var btn in binds) { if (binds[btn] === code) { return btn; } }
+    for (var btn in binds) { if (btn !== 'menu' && binds[btn] === code) { return btn; } }
     return null;
   }
 
@@ -1252,7 +1254,9 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!down) { return; }
-      if (e.code !== 'Escape' && RESERVED_CODES.indexOf(e.code) < 0 && e.code) { assignBind(waitingFor, e.code); }
+      /* Esc cancels, except for the pause menu key, which may be Esc itself */
+      var cancel = e.code === 'Escape' && waitingFor !== 'menu';
+      if (!cancel && RESERVED_CODES.indexOf(e.code) < 0 && e.code) { assignBind(waitingFor, e.code); }
       waitingFor = null;
       renderBinds();
       return;
@@ -1260,10 +1264,13 @@
     if (!playing) { return; }
     e.stopImmediatePropagation();
     if (down && e.code === 'F2') { e.preventDefault(); toggleDebug(); return; }
-    /* Tab opens and closes the pause menu */
-    if (e.code === 'Tab') {
+    /* the pause menu key (Esc by default, can be changed) */
+    if (e.code === binds.menu) {
       e.preventDefault();
-      if (down && !e.repeat) { releaseKeyboard(); if ($('menu').hidden) { openMenu(); } else { closeMenu(); } }
+      if (down && !e.repeat) {
+        releaseKeyboard();
+        if (screenEditing) { closeScreenEditor(); } else if ($('menu').hidden) { openMenu(); } else { closeMenu(); }
+      }
       return;
     }
     if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) { return; }
@@ -1354,7 +1361,7 @@
       : window.innerHeight > window.innerWidth;
     var handheld = C1Touch.shown || C1Touch.editing;
     document.body.classList.toggle('portrait-play', portrait && playing && handheld);
-    resizeCanvas();
+    if (playing) { screenApply(); } else { resizeCanvas(); }
   }
 
   /* iOS fires "resize" before a rotation has settled: run again a bit later. */
@@ -1725,6 +1732,7 @@
     $('menu-btn').addEventListener('click', function () { if ($('menu').hidden) { openMenu(); } else { closeMenu(); } this.blur(); });
     $('opt-close').addEventListener('click', closeMenu);
     $('menu-close').addEventListener('click', closeMenu);
+    $('opt-screen').addEventListener('click', openScreenEditor);
     $('opt-quit').addEventListener('click', function () { $('quit-confirm').hidden = false; $('quit-cancel').focus(); });
     $('quit-cancel').addEventListener('click', function () { $('quit-confirm').hidden = true; });
     /* the engine runs once per page: going back to the launcher reloads it
@@ -1795,6 +1803,95 @@
     document.addEventListener('fullscreenchange', settle);
     document.addEventListener('webkitfullscreenchange', settle);
   }
+
+  /* ---- "Adjust screen": position and size of the game area -----------
+     Kept per orientation in prefs.screen = { portrait: {x, y, s}, landscape: {...} }.
+     x and y are fractions of the window, s multiplies the normal size. */
+  var screenEditing = false;
+  function screenKey() {
+    return (window.matchMedia ? window.matchMedia('(orientation: portrait)').matches : innerHeight > innerWidth) ? 'portrait' : 'landscape';
+  }
+  function screenGet() {
+    var all = prefs.screen || {};
+    var v = all[screenKey()] || {};
+    return { x: +v.x || 0, y: +v.y || 0, s: +v.s || 1 };
+  }
+  function screenApply(v) {
+    v = v || screenGet();
+    var st = document.documentElement.style;
+    st.setProperty('--screen-x', v.x.toFixed(4));
+    st.setProperty('--screen-y', v.y.toFixed(4));
+    st.setProperty('--screen-s', v.s.toFixed(3));
+    $('canvas').classList.toggle('full', v.s >= 0.999 && !v.x && !v.y);
+    $('se-size').value = v.s;
+    $('se-size-value').textContent = Math.round(v.s * 100) + '%';
+    resizeCanvas();
+  }
+  function screenSet(v) {
+    v.s = Math.min(1.5, Math.max(0.4, v.s));
+    v.x = Math.min(0.5, Math.max(-0.5, v.x));
+    v.y = Math.min(0.5, Math.max(-0.5, v.y));
+    prefs.screen = prefs.screen || {};
+    prefs.screen[screenKey()] = v;
+    savePrefs();
+    screenApply(v);
+  }
+  function openScreenEditor() {
+    closeMenu();
+    screenEditing = true;
+    document.body.classList.add('screen-editing');
+    $('screen-edit-layer').hidden = false;
+    $('screen-editor').hidden = false;
+    screenApply();
+  }
+  function closeScreenEditor() {
+    screenEditing = false;
+    document.body.classList.remove('screen-editing');
+    $('screen-edit-layer').hidden = true;
+    $('screen-editor').hidden = true;
+  }
+  (function () {
+    var layer = $('screen-edit-layer');
+    var pts = {}, start = null;
+    function snapshot() {
+      var ids = Object.keys(pts), a = pts[ids[0]], b = pts[ids[1]];
+      start = { v: screenGet(), x: a.x, y: a.y, d: b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 };
+    }
+    layer.addEventListener('pointerdown', function (e) {
+      layer.setPointerCapture(e.pointerId);
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      snapshot();
+    });
+    layer.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId] || !start) { return; }
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts), a = pts[ids[0]], b = pts[ids[1]];
+      var v = { x: start.v.x, y: start.v.y, s: start.v.s };
+      if (b && start.d) { v.s = start.v.s * Math.hypot(a.x - b.x, a.y - b.y) / start.d; }
+      else { v.x += (a.x - start.x) / innerWidth; v.y += (a.y - start.y) / innerHeight; }
+      screenSet(v);
+    });
+    function up(e) { delete pts[e.pointerId]; if (Object.keys(pts).length) { snapshot(); } else { start = null; } }
+    layer.addEventListener('pointerup', up);
+    layer.addEventListener('pointercancel', up);
+    layer.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var v = screenGet();
+      v.s *= e.deltaY < 0 ? 1.04 : 1 / 1.04;
+      screenSet(v);
+    }, { passive: false });
+    $('se-size').addEventListener('input', function () { var v = screenGet(); v.s = +this.value; screenSet(v); });
+    document.querySelectorAll('[data-nudge]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var d = b.dataset.nudge.split(','), v = screenGet();
+        v.x += d[0] * 0.01; v.y += d[1] * 0.01;
+        screenSet(v);
+      });
+    });
+    $('se-center').addEventListener('click', function () { var v = screenGet(); v.x = v.y = 0; screenSet(v); });
+    $('se-reset').addEventListener('click', function () { screenSet({ x: 0, y: 0, s: 1 }); });
+    $('se-done').addEventListener('click', closeScreenEditor);
+  })();
 
   /* ---- segmented choices (launcher-bardock template) ------------------
      A <select data-seg> is shown as a row of buttons; the select stays the

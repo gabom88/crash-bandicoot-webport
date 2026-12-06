@@ -1,1 +1,1 @@
-window.C1_BUILD = { id: "20261206-191135", commit: "19a4f6c+local", flags: "-O2 MIDI=1 " };
+window.C1_BUILD = { id: "20261206-192848", commit: "782da13+local", flags: "-O2 MIDI=1 " };

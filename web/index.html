@@ -207,9 +207,9 @@
     <div class="actions">
       <button id="keys-reset" class="ghost" type="button">Reset keys</button>
     </div>
-    <p class="note" id="keys-hint">Click a key to change it, then press the new one (Esc cancels).
+    <p class="note" id="keys-hint">Click a key to change it, then press the new one (Esc cancels, except for the pause menu key).
     Gamepads work too. On phones and tablets an on-screen controller appears;
-    you can move, resize or hide its buttons from the pause menu while playing. Tab opens the pause menu.</p>
+    you can move, resize or hide its buttons from the pause menu while playing. Esc opens the pause menu (you can change that key above).</p>
   </div>
 </dialog>
 
@@ -255,6 +255,7 @@
         <div class="tile-grid two">
           <button type="button" id="opt-edit" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-move"/></svg><span class="tile-label">Edit touch layout</span><small>Move, size, hide</small></button>
           <button type="button" id="opt-fullscreen" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg><span class="tile-label" id="opt-fullscreen-label">Fullscreen</span><small>Enter or leave</small></button>
+          <button type="button" id="opt-screen" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg><span class="tile-label">Adjust screen</span><small>Move and size</small></button>
           <button type="button" id="opt-debug" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg><span class="tile-label">Debug panel</span><small>Engine state (F2)</small></button>
           <button type="button" id="opt-log" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg><span class="tile-label">Show report</span><small>Log to copy</small></button>
         </div>
@@ -314,6 +315,28 @@
     </div>
   </div>
 </div>
+
+<!-- "Adjust screen": move and size the game area (launcher-bardock template) -->
+<div id="screen-edit-layer" aria-hidden="true" hidden></div>
+<section id="screen-editor" class="float-panel" aria-labelledby="se-title" hidden>
+  <div class="ed-handle"><span class="ed-grip" aria-hidden="true"></span><strong id="se-title">Adjust screen</strong></div>
+  <p class="hint">Drag the game to move it. Change its size with the slider, by pinching or with the mouse wheel. Portrait and landscape keep their own setting.</p>
+  <div class="ed-row">
+    <label>Size <input type="range" id="se-size" min="0.4" max="1.5" step="0.01"></label>
+    <output id="se-size-value" for="se-size">100%</output>
+  </div>
+  <div class="ed-row se-nudge" role="group" aria-label="Move step by step">
+    <button type="button" data-nudge="-1,0" aria-label="Move left">←</button>
+    <button type="button" data-nudge="0,-1" aria-label="Move up">↑</button>
+    <button type="button" data-nudge="0,1" aria-label="Move down">↓</button>
+    <button type="button" data-nudge="1,0" aria-label="Move right">→</button>
+    <button type="button" id="se-center">Centre</button>
+  </div>
+  <div class="ed-row">
+    <button type="button" id="se-reset">Reset</button>
+    <button type="button" class="primary" id="se-done">Done</button>
+  </div>
+</section>
 
 <!-- Touch layout editor toolbar -->
 <div id="touch-editor" class="float-panel" hidden>
