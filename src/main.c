@@ -1,3 +1,6 @@
+#ifndef __EMSCRIPTEN__
+#define WEB_NO_FOG 0
+#endif
 #include "common.h"
 #include "globals.h"
 #include "ns.h"
@@ -92,6 +95,9 @@ extern gl_context context;
 void CoreLoop(lid_t lid);
 #ifdef __EMSCRIPTEN__
 extern void WebMenuLinkUpdate();
+extern void WebModsFrame(void);
+extern int WebModsFarView(void);
+#define WEB_NO_FOG WebModsFarView()
 #endif
 
 //----- (80011D88) --------------------------------------------------------
@@ -269,7 +275,7 @@ void CoreLoop(lid_t lid) {
         GfxTransformWorldsDark2(ot);
       else if ((header->flags & ZONE_FLAG_FOG_LIGHTNING) == ZONE_FLAG_FOG_LIGHTNING)
         GfxTransformWorldsDark(ot);
-      else if (header->flags & ZONE_FLAG_FOG)
+      else if ((header->flags & ZONE_FLAG_FOG) && !WEB_NO_FOG)
         GfxTransformWorldsFog(ot);
       else if (header->flags & ZONE_FLAG_RIPPLE)
         GfxTransformWorldsRipple(ot);
@@ -280,6 +286,7 @@ void CoreLoop(lid_t lid) {
     }
 #ifdef __EMSCRIPTEN__
     WebMenuLinkUpdate(); /* extra title menu entry, see web/menulink.c */
+    WebModsFrame(); /* web/mods.c */
 #endif
     GoolUpdateObjects(!paused);
 #if defined(CFLAGS_DRAW_EXTENSIONS) && !defined(PSX)

@@ -1943,6 +1943,39 @@
     $('se-done').addEventListener('click', closeScreenEditor);
   })();
 
+  /* ---- mods (web/mods.c) ------------------------------------------- */
+  var MODS = { 'mod-lives': 'lives', 'mod-masks': 'masks', 'mod-run': 'run', 'mod-double': 'double', 'mod-far': 'far', 'mod-hud': 'hud' };
+  prefs.mods = prefs.mods || {};
+  function applyMods() {
+    var m = prefs.mods;
+    try { Module._WebSetMods(m.lives ? 1 : 0, +m.masks || 0, m.run ? 1 : 0, m.double ? 1 : 0, m.far ? 1 : 0); } catch (_) { /* engine not ready */ }
+    $('mod-hud-box').hidden = !(m.hud && playing);
+  }
+  Object.keys(MODS).forEach(function (id) {
+    var el = $(id), key = MODS[id];
+    if (el.type === 'checkbox') { el.checked = !!prefs.mods[key]; } else { el.value = String(prefs.mods[key] || 0); }
+    el.addEventListener('change', function () {
+      prefs.mods[key] = el.type === 'checkbox' ? el.checked : +el.value;
+      savePrefs();
+      applyMods();
+    });
+  });
+  /* the counters on screen, read from the engine a few times a second */
+  var hudLast = '';
+  function pollHud() {
+    if (!prefs.mods.hud || !playing) { return; }
+    var info;
+    try { info = Module.HEAP32.subarray(Module._WebModsInfo() >> 2, (Module._WebModsInfo() >> 2) + 6); } catch (_) { return; }
+    var box = $('mod-hud-box');
+    var show = info[4] && $('menu').hidden;
+    box.hidden = !show;
+    if (!show) { return; }
+    var text = '<span class="hud-fruit">●</span> ' + info[0] + '<span class="hud-sep"></span>♥ ' + info[1] +
+      '<span class="hud-sep"></span>▣ ' + info[2] + (info[3] > 0 ? '<span class="hud-sep"></span>✦ ' + Math.min(info[3], 3) : '');
+    if (text !== hudLast) { box.innerHTML = text; hudLast = text; }
+  }
+  setInterval(pollHud, 200);
+
   /* ---- segmented choices (launcher-bardock template) ------------------
      A <select data-seg> is shown as a row of buttons; the select stays the
      source of truth, so code that sets .value only has to call segRefresh. */
@@ -2017,6 +2050,7 @@
     applyVolume();
     applyAspect();
     applyRender();
+    applyMods();
     applyDebug();
     debugTimer = setInterval(pollDebug, 250);
     updateTouchVisibility();

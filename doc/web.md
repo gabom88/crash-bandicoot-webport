@@ -346,3 +346,18 @@ games and the install help on the right. While playing, the pill button at the
 top opens the pause menu (tiles, segmented choices, and an arcade-style
 confirmation before going back to the launcher, which reloads the page).
 Only the palette block at the top of c1web.css is the game's own.
+
+## Mods
+
+Switched on in the launcher (Game options → Mods) and kept in the browser.
+They live in web/mods.c, called from small `__EMSCRIPTEN__` hooks in
+src/pad.c, src/gool.c, src/gfx.c and src/main.c, so the native build is unchanged.
+
+- Infinite lives: the life counter (8.8 fixed point) never drops below 4.
+- Aku Aku from the start: each new Crash (level, checkpoint, life) gets 1 or 2 masks.
+- Run with Square: Square no longer reaches the game (Circle still spins);
+  while it is held Crash's top speed is 1.6x and his acceleration 1.5x; a jump
+  started while running keeps that speed until landing.
+- Double jump: a second Cross in the air repeats the upward speed of the jump, once.
+- Far view, no fog: farther draw distance and the fog pass is skipped.
+- Counters on screen: fruit, lives, boxes and masks, drawn by the page.

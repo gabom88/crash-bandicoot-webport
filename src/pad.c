@@ -3,6 +3,10 @@
 #include "gool.h"
 #include "pbak.h"
 
+#ifdef __EMSCRIPTEN__
+struct _gool_object;
+extern void WebModsPad(pad*);
+#endif
 pad pads[2];
 int pad_count;
 int pad_lock;
@@ -88,6 +92,10 @@ void PadUpdate() {
       pad->held &= 0xBFFF; /* ignore holding down */
     if (pad->held & 0x8000) /* left is held? */
       pad->held &= 0xDFFF; /* ignore holding right */
+#ifdef __EMSCRIPTEN__
+    if (i == 0 && pad_lock != 2)
+      WebModsPad(pad); /* web/mods.c */
+#endif
     if (i == 0)
       PadUpdatePbak(pad);
     pad->tapped = (~pad->held_prev & pad->held) & 0xF9FF; /* select bits for buttons not held in previous frame (except L3 & R3) */

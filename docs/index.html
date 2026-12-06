@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icons/icon-192.png">
 <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="c1web.css?v=20261206-212242">
+<link rel="stylesheet" href="c1web.css?v=20261206-214352">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -48,6 +48,11 @@
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
     <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7.5" y="8" width="9" height="12" rx="4.5"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M12 12v8M4 13h3.5M16.5 13H20M5 8.5l2.8 1.8M19 8.5l-2.8 1.8M5 18.5l2.8-1.8M19 18.5l-2.8-1.8"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
+    <symbol id="i-mask" viewBox="0 0 24 24"><path d="M7 5h10v11a5 5 0 0 1-10 0z"/><path d="M9 9.5h2M13 9.5h2M12 11v3M9.5 16h5"/><path d="M9 5 7 2M12 5V1.8M15 5l2-3"/></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.8"/><path d="M7 21l3.5-6 3 2.5V22M10.5 15 12 9l4 3h3.5M12 9 8 10.5 6.5 13M3 8h3M2 11.5h2.5"/></symbol>
+    <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M7 8l5-5 5 5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   </defs>
 </svg>
 
@@ -131,6 +136,48 @@
             <button id="saves-delete" class="ghost" type="button" hidden>Delete saved games</button>
           </div>
         </div>
+      </div>
+
+      <div class="mods" id="mods">
+        <h3 class="mods-title">Mods <span class="mods-sub">Switch on what you want before playing</span></h3>
+        <div class="mod-grid">
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-heart"/></svg></span>
+            <label class="switch-row"><span>Infinite lives</span><input id="mod-lives" type="checkbox" role="switch"></label>
+            <p>The life counter never drops below 4.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-mask"/></svg></span>
+            <label for="mod-masks">Aku Aku from the start</label>
+            <select id="mod-masks" data-seg aria-label="Aku Aku masks">
+              <option value="0" data-short="Off">Off</option>
+              <option value="1" data-short="1 mask">1 mask</option>
+              <option value="2" data-short="2 masks">2 masks</option>
+            </select>
+            <p>Crash begins each life protected by masks.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-run"/></svg></span>
+            <label class="switch-row"><span>Run with □</span><input id="mod-run" type="checkbox" role="switch"></label>
+            <p>Hold Square to run faster; jumping keeps the speed. ○ still spins.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-jump"/></svg></span>
+            <label class="switch-row"><span>Double jump</span><input id="mod-double" type="checkbox" role="switch"></label>
+            <p>Press ✕ again in the air for a second jump.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-eye"/></svg></span>
+            <label class="switch-row"><span>Far view, no fog</span><input id="mod-far" type="checkbox" role="switch"></label>
+            <p>Draws farther and turns the fog off.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-chip"/></svg></span>
+            <label class="switch-row"><span>Counters on screen</span><input id="mod-hud" type="checkbox" role="switch"></label>
+            <p>Fruit, lives and boxes always shown while playing.</p>
+          </div>
+        </div>
+        <p class="field-help">The pause menu keeps them; to change them, go back to the launcher.</p>
       </div>
 
       <details class="fold" id="advanced">
@@ -239,6 +286,8 @@
 
 <!-- On-screen controller (js/touch.js) -->
 <div id="touch-layer" class="tc-hidden"></div>
+
+<div id="mod-hud-box" aria-live="off" hidden></div>
 
 <button id="menu-btn" type="button" aria-label="Pause and options" hidden><svg class="menu-ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
 
@@ -391,13 +440,13 @@
   <button id="link-close" type="button" aria-label="Close">✕</button>
 </div>
 
-<script src="version.js?v=20261206-212242"></script>
-<script src="js/dpad-gemuboy.js?v=20261206-212242"></script>
-<script src="js/touch.js?v=20261206-212242"></script>
-<script src="js/sha256.js?v=20261206-212242"></script>
-<script src="js/zippack.js?v=20261206-212242"></script>
-<script src="js/netpack.js?v=20261206-212242"></script>
-<script src="c1web.js?v=20261206-212242"></script>
-<script async src="c1.js?v=20261206-212242"></script>
+<script src="version.js?v=20261206-214352"></script>
+<script src="js/dpad-gemuboy.js?v=20261206-214352"></script>
+<script src="js/touch.js?v=20261206-214352"></script>
+<script src="js/sha256.js?v=20261206-214352"></script>
+<script src="js/zippack.js?v=20261206-214352"></script>
+<script src="js/netpack.js?v=20261206-214352"></script>
+<script src="c1web.js?v=20261206-214352"></script>
+<script async src="c1.js?v=20261206-214352"></script>
 </body>
 </html>

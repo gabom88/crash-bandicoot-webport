@@ -1550,6 +1550,9 @@ void GfxTransformWorlds(void *ot) {
 }
 
 //----- (80019AF4) --------------------------------------------------------
+#ifdef __EMSCRIPTEN__
+extern int WebModsFarView(void);
+#endif
 static inline void GfxGetFar(int *far, int *shamt) {
   /* exists separately but usage is inlined */
   zone_header *header;
@@ -1571,6 +1574,9 @@ static inline void GfxGetFar(int *far, int *shamt) {
       _far-=1200;
     dword_800618B8=_far+800;
   }
+#ifdef __EMSCRIPTEN__
+  if (WebModsFarView()) { _far += 6000; dword_800618B8 = _far + 2000; } /* web/mods.c */
+#endif
   *far=_far;
   *shamt=_shamt;
 }

@@ -79,6 +79,11 @@ static inline void GoolObjectAddChild(gool_object *obj, gool_object *child) {
 }
 
 /* .data */
+#ifdef __EMSCRIPTEN__
+extern int32_t WebModsMaxSpeed(gool_object*, int32_t, int);
+extern int32_t WebModsAccel(gool_object*, int32_t, int);
+extern void WebModsPhysics(gool_object*);
+#endif
 const gool_move_state move_states[16] = { /* 80052B64 */
   { .dir = 8, .angle =     0, .speed_scale = 0x100 },
   { .dir = 0, .angle = 0x800, .speed_scale = 0x100 },
@@ -1785,6 +1790,9 @@ static inline int32_t GoolObjectControlDir(gool_object *obj, int scale) {
     delta = 0x1000 - delta;
   if (state_flags & GOOL_FLAG_AIR_STATE) { /* in air? */
     accel = accel_state->accel;
+#ifdef __EMSCRIPTEN__
+    accel = WebModsAccel(obj, accel, 1); /* web/mods.c: run */
+#endif
     accel = ((cos(delta)>>6)*((accel*scale)/1024))>>6; /* angular acceleration */
     obj->speed += accel; /* accelerate */
     if (obj->speed <= 0x100) /* slow enough? */
@@ -1806,6 +1814,9 @@ static inline int32_t GoolObjectControlDir(gool_object *obj, int scale) {
     if (obj->speed <= 0x100 || delta <= 0x400) {
       obj->target_rot.x = tgt_ang_xz; /* set directly to target angle */
       accel = accel_state->accel;
+#ifdef __EMSCRIPTEN__
+      accel = WebModsAccel(obj, accel, 0); /* web/mods.c: run */
+#endif
       accel = (accel*scale)/1024;
       obj->speed += accel; /* accelerate */
     }
@@ -1814,8 +1825,16 @@ static inline int32_t GoolObjectControlDir(gool_object *obj, int scale) {
     }
   }
   // obj->speed = min(obj->speed, accel_state->max_speed);
+#ifdef __EMSCRIPTEN__
+  { /* web/mods.c: run */
+    int32_t max_speed = WebModsMaxSpeed(obj, accel_state->max_speed, (state_flags & GOOL_FLAG_AIR_STATE) != 0);
+    if (obj->speed > max_speed)
+      obj->speed = max_speed;
+  }
+#else
   if (obj->speed > accel_state->max_speed)
     obj->speed = accel_state->max_speed; /* terminal speed/velocity */
+#endif
   return move_state->speed_scale;
 }
 
@@ -1902,6 +1921,9 @@ int GoolObjectPhysics(gool_object *obj) {
       !OutOfRange(obj, &obj->trans, &crash->trans, 0x7D000, 0xAF000, 0x7D000))
       GoolObjectBound(obj); /* compute and record object rect */
   }
+#ifdef __EMSCRIPTEN__
+  WebModsPhysics(obj); /* web/mods.c: double jump */
+#endif
    return 0;
 }
 

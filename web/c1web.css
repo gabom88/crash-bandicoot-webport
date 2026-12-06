@@ -726,3 +726,11 @@ body.debug-on { --side: min(340px, 42vw); }
 
 .adv-fields { margin-top: .9rem; }
 .adv-data { margin-top: 1.2rem; }
+
+/* counters on screen (mod) */
+#mod-hud-box { position: fixed; z-index: 15; left: calc(10px + var(--safe-l)); top: calc(10px + var(--safe-t));
+  display: flex; align-items: center; gap: .35rem; padding: .3rem .75rem; border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line-2);
+  font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+#mod-hud-box .hud-fruit { color: var(--fire); }
+#mod-hud-box .hud-sep { width: .6rem; }
