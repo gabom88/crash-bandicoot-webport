@@ -113,7 +113,7 @@ em++ "$OPT" "${OBJECTS[@]}" "${LIBS[@]}" "${LINK_EH[@]}" "${LINK_DEBUG[@]}" -o "
   -sSTACK_SIZE=8MB -sINITIAL_MEMORY=256MB -sALLOW_MEMORY_GROWTH \
   -sMIN_WEBGL_VERSION=1 -sMAX_WEBGL_VERSION=2 \
   -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM -lidbfs.js \
-  -sEXPORTED_FUNCTIONS=_main,_malloc,_free,_WebSetKey,_WebDebugInfo,_CardControl,_WebSetVolume,_WebSetWide,_WebSetRender,_WebSetCredit,_WebSetSkipIntro,_WebSetMods,_WebModsInfo,_WebModsListObjects,_WebSetSkin \
+  -sEXPORTED_FUNCTIONS=_main,_malloc,_free,_WebSetKey,_WebDebugInfo,_CardControl,_WebSetVolume,_WebSetWide,_WebSetRender,_WebSetCredit,_WebSetSkipIntro,_WebSetMods,_WebModsInfo,_WebModsListObjects \
   -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain,HEAP8,HEAPU8,HEAP32
 
 # Stamp the build so the page can show it in error reports and so browsers

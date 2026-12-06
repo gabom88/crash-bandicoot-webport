@@ -83,7 +83,6 @@ static inline void GoolObjectAddChild(gool_object *obj, gool_object *child) {
 extern int32_t WebModsMaxSpeed(gool_object*, int32_t, int);
 extern int32_t WebModsAccel(gool_object*, int32_t, int);
 extern void WebModsPhysics(gool_object*);
-extern entry *WebModsSkinModel(gool_object*, int*);
 #endif
 const gool_move_state move_states[16] = { /* 80052B64 */
   { .dir = 8, .angle =     0, .speed_scale = 0x100 },
@@ -1260,17 +1259,6 @@ void GoolObjectTransform(gool_object *obj) {
 #endif
   switch (anim->type) {
   case GOOL_ANIM_TYPE_VTX:
-#ifdef __EMSCRIPTEN__
-    { /* web/mods.c: draw another of the level's models for Crash */
-      int skin_frame;
-      entry *skin = WebModsSkinModel(obj, &skin_frame);
-      if (skin) {
-        if (skin->type != 20) GfxTransformSvtx((svtx_frame*)skin->items[skin_frame], ot, obj);
-        else GfxTransformCvtx((cvtx_frame*)skin->items[skin_frame], ot, obj);
-        break;
-      }
-    }
-#endif
     en = NSLookup(&anim->v.eid);
 #ifdef CFLAGS_BUGFIXES
     if (ISERRORCODE(en))
