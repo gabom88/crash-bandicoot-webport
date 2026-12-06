@@ -1,148 +1,150 @@
 # Crash Bandicoot web port by Bardock #
 
-The original PlayStation *Crash Bandicoot* (1996), running in the browser.
-It is built on [C1](#about-c1-the-decompilation), a decompilation of the game
-in C, compiled to WebAssembly with Emscripten and drawn with WebGL. On top of
-it the port adds a launcher, touch controls, gamepads, a virtual memory card,
-an installable offline app and a set of gameplay mods.
+El *Crash Bandicoot* original de PlayStation (1996), funcionando en el navegador.
+Está construido sobre [C1](#sobre-c1-la-descompilación), una descompilación del
+juego en C, compilada a WebAssembly con Emscripten y dibujada con WebGL. Encima,
+el port añade un launcher, controles táctiles, mandos, una memory card virtual,
+una app instalable que funciona sin conexión y una serie de mods de juego.
 
-**Play:** https://gabom88.github.io/crash-bandicoot-webport/\
-**Repository:** https://github.com/gabom88/crash-bandicoot-webport
+**Jugar:** https://gabom88.github.io/crash-bandicoot-webport/\
+**Repositorio:** https://github.com/gabom88/crash-bandicoot-webport
 
-> An unofficial fan project. It contains no game data: you need your own copy
-> of the game (NTSC-U disc, SCUS-94900). Crash Bandicoot and its characters
-> belong to their owners.
+> Proyecto de fans, no oficial. No contiene datos del juego: necesitas tu propia
+> copia (disco NTSC-U, SCUS-94900). Crash Bandicoot y sus personajes pertenecen
+> a sus dueños.
 
-<p align="center"><img src="doc/img/launcher-desktop.png" width="760" alt="The launcher on a computer"></p>
+<p align="center"><img src="doc/img/launcher-desktop.png" width="760" alt="El launcher en un ordenador"></p>
 <p align="center">
-  <img src="doc/img/launcher-phone.png" width="230" alt="The launcher on a phone">
-  <img src="doc/img/launcher-mods.png" width="520" alt="Mods in the launcher">
+  <img src="doc/img/launcher-phone.png" width="230" alt="El launcher en un móvil">
+  <img src="doc/img/launcher-mods.png" width="520" alt="Mods en el launcher">
 </p>
-<p align="center"><img src="doc/img/launcher-keys.png" width="520" alt="Keyboard and gamepads"></p>
+<p align="center"><img src="doc/img/launcher-keys.png" width="520" alt="Teclado y mandos"></p>
 
-## Contents ##
+## Contenido ##
 
-- [Loading the game](#loading-the-game)
+- [Cargar el juego](#cargar-el-juego)
 - [Launcher](#launcher)
-- [Controls](#controls)
-- [While playing](#while-playing)
+- [Controles](#controles)
+- [Durante la partida](#durante-la-partida)
 - [Mods](#mods)
 - [Memory card](#memory-card)
-- [Install as an app](#install-as-an-app)
-- [Building](#building)
-- [Publishing on GitHub Pages](#publishing-on-github-pages)
-- [Project layout](#project-layout)
-- [Credits](#credits)
+- [Instalar como app](#instalar-como-app)
+- [Compilar](#compilar)
+- [Publicar en GitHub Pages](#publicar-en-github-pages)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Créditos](#créditos)
 
-## Loading the game ##
+## Cargar el juego ##
 
-The game is kept inside the browser (IndexedDB) the first time and then
-starts without loading again. Three ways to put it there:
+La primera vez el juego se guarda dentro del navegador (IndexedDB) y después
+arranca sin volver a cargarlo. Hay tres formas de instalarlo:
 
-1. **Download and play**: when the page is published with the game data in
-   `docs/data/`, the game comes down in small parts (about 20 MB each). If the
-   connection drops it carries on where it stopped, every part is checked
-   (SHA-256), and the install can be retried or deleted and downloaded again.
-2. **Your disc image**: choose the `.bin` (or `.iso`) of the NTSC-U disc;
-   only the level files the game needs are copied.
-3. **A game ZIP**: a smaller file with just the levels, handy for phones. It is
-   made on a computer with the converter linked on the page
+1. **Download and play**: si la página se publica con los datos del juego en
+   `docs/data/`, el juego se descarga en partes pequeñas (unos 20 MB cada una).
+   Si se corta la conexión, sigue donde se quedó; cada parte se comprueba
+   (SHA-256) y la instalación se puede reintentar, o borrar todo y descargar de nuevo.
+2. **Tu imagen de disco**: elige el `.bin` (o `.iso`) del disco NTSC-U; solo se
+   copian los archivos de nivel que el juego necesita.
+3. **Un ZIP del juego**: un archivo más pequeño, solo con los niveles, práctico
+   para móviles. Se crea en un ordenador con el conversor enlazado en la página
    (`tools/pack/make_c1_pack.py`).
 
-Under *Advanced* you can also add loose `.NSF`/`.NSD` level files, save a
-stored level file, remove the game, or delete everything and download again.
-Nothing is uploaded anywhere.
+En *Advanced* también puedes añadir archivos `.NSF`/`.NSD` sueltos, guardar un
+archivo de nivel, quitar el juego del navegador o borrar todo y descargarlo de
+nuevo. No se sube nada a ningún sitio.
 
 ## Launcher ##
 
-Laid out after the [launcher-bardock](https://github.com/gabom88/launcher-gamepad)
-template, in jungle greens:
+Diseñado a partir de la plantilla
+[launcher-bardock](https://github.com/gabom88/launcher-gamepad), en verdes de selva:
 
-- **Play**, with the state of the install and the number of saved games.
+- **Play**, con el estado de la instalación y el número de partidas guardadas.
 - **Game options**
-  - *Skip the logo screens*: straight to the title screen.
-  - *Start at*: start in any installed level, grouped by island (N. Sanity,
-    Wumpa, Cortex) with each stage numbered as on the map, then bonus rounds,
-    story scenes and the unused levels found on the disc (Stormy Ascent, Cave).
-  - *Memory card*: backup, restore and delete.
-  - *Mods* (below).
-  - *Advanced*: debug panel, game data and game files.
-- **Keyboard and gamepads**: change every key, including the pause menu key.
-- Install help for iPhone and Android, and a notice when a new version is ready.
+  - *Skip the logo screens*: directo a la pantalla de título.
+  - *Start at*: empezar en cualquier nivel instalado, agrupados por isla
+    (N. Sanity, Wumpa y Cortex) con cada fase numerada como en el mapa, y después
+    las rondas de bonus, las escenas de la historia y los niveles sin usar que hay
+    en el disco (Stormy Ascent, Cave).
+  - *Memory card*: copia de seguridad, restaurar y borrar.
+  - *Mods* (más abajo).
+  - *Advanced*: panel de depuración, datos y archivos del juego.
+- **Keyboard and gamepads**: cambiar todas las teclas, incluida la del menú de pausa.
+- Instrucciones de instalación para iPhone y Android, y aviso cuando hay una versión nueva.
 
-## Controls ##
+## Controles ##
 
-| Action | Keyboard (default) | Gamepad |
+| Acción | Teclado (por defecto) | Mando |
 | --- | --- | --- |
-| Move | W A S D | D-pad / left stick |
-| Jump (✕) | Space | ✕ / A |
-| Spin (○) | M | ○ / B |
-| □ (spin, or run with the mod) | N | □ / X |
+| Moverse | W A S D | Cruceta / stick izquierdo |
+| Saltar (✕) | Espacio | ✕ / A |
+| Girar (○) | M | ○ / B |
+| □ (girar, o correr con el mod) | N | □ / X |
 | △ | B | △ / Y |
 | Start | Enter | Start |
-| Select | Backspace | Select |
-| L1 / R1 / L2 / R2 | Q / E / 1 / 3 | shoulders |
-| Pause menu | Esc | — |
-| Debug panel | F2 | — |
+| Select | Retroceso | Select |
+| L1 / R1 / L2 / R2 | Q / E / 1 / 3 | gatillos |
+| Menú de pausa | Esc | — |
+| Panel de depuración | F2 | — |
 
-Every key can be changed in *Keyboard and gamepads*. USB and Bluetooth
-gamepads work as they are. On phones and tablets an on-screen controller
-appears (D-pad or stick, face buttons, Start/Select); its buttons can be moved,
-resized, made transparent or hidden, with vibration if the device has it.
+Todas las teclas se pueden cambiar en *Keyboard and gamepads*. Los mandos USB y
+Bluetooth funcionan sin configurar nada. En móviles y tablets aparece un mando
+en pantalla (cruceta o stick, botones de acción, Start/Select); sus botones se
+pueden mover, cambiar de tamaño, hacer transparentes u ocultar, con vibración si
+el aparato la tiene.
 
-## While playing ##
+## Durante la partida ##
 
-The pill button at the top (or Esc) opens the pause menu:
+El botón en forma de píldora de arriba (o Esc) abre el menú de pausa:
 
-- **Picture**: *Fill* (the engine shows more of the scene at the sides, without
-  stretching), *Stretch*, or the original *4:3*.
-- **Resolution**: 1x (the PlayStation's own), 2x, 3x, 4x or Auto, with optional
-  **antialiasing**.
-- **Volume** up to 500%.
-- **Adjust screen**: drag, pinch or use the mouse wheel to move and size the
-  game; portrait and landscape keep their own setting. The game sits in a frame
-  over a background of its own.
-- Touch controls (auto / on / off) and their layout editor, fullscreen, the
-  debug panel and the error report.
-- **Back to the launcher**, after an arcade-style confirmation.
+- **Picture**: *Fill* (el motor muestra más escena a los lados, sin estirar),
+  *Stretch* (estirar) o el *4:3* original.
+- **Resolution**: 1x (la de PlayStation), 2x, 3x, 4x o Auto, con **antialiasing** opcional.
+- **Volumen** hasta el 500 %.
+- **Adjust screen**: arrastra, pellizca o usa la rueda del ratón para mover y
+  cambiar el tamaño del juego; vertical y horizontal guardan su propio ajuste. El
+  juego va dentro de un marco, sobre un fondo propio.
+- Controles táctiles (auto / siempre / ocultos) y su editor, pantalla completa,
+  panel de depuración e informe de errores.
+- **Back to the launcher**, tras una confirmación estilo arcade.
 
-The title screen has an extra entry, *MORE GAMES*, and the port's credit is
-drawn small inside the picture.
+La pantalla de título tiene una opción extra, *MORE GAMES*, y el crédito del port
+aparece en pequeño dentro de la imagen.
 
 ## Mods ##
 
-Switched on in the launcher and kept in the browser. They live in
-`web/mods.c`, called from small hooks in the engine, so the native build is
-unchanged.
+Se activan en el launcher y se recuerdan en el navegador. Están en
+`web/mods.c` y se llaman desde pequeños ganchos en el motor, así que la versión
+nativa de PC no cambia.
 
-| Mod | What it does |
+| Mod | Qué hace |
 | --- | --- |
-| **Infinite lives** | The life counter never drops below 4. |
-| **Aku Aku from the start** | Crash begins each life, level and checkpoint with 1 or 2 masks. |
-| **Run with □** | Holding Square makes Crash run 1.6x faster; a jump started while running keeps the speed. Square no longer spins; Circle still does. |
-| **Double jump** | Press ✕ again in the air for a second jump, once per jump. |
-| **Far view, no fog** | Draws farther and turns the fog off. |
-| **Counters on screen** | Fruit, lives, boxes and masks always shown while playing. |
+| **Infinite lives** | El contador de vidas nunca baja de 4. |
+| **Aku Aku from the start** | Crash empieza cada vida, nivel y checkpoint con 1 o 2 máscaras. |
+| **Run with □** | Mantener Cuadrado hace que Crash corra 1,6 veces más rápido; un salto empezado corriendo conserva la velocidad. Cuadrado deja de girar; Círculo sigue girando. |
+| **Double jump** | Pulsa ✕ otra vez en el aire para un segundo salto, una vez por salto. |
+| **Far view, no fog** | Dibuja más lejos y quita la niebla. |
+| **Counters on screen** | Frutas, vidas, cajas y máscaras siempre visibles mientras juegas. |
 
 ## Memory card ##
 
-*Save Game* and *Load Game* on the title screen use a virtual memory card
-with 15 slots, kept in the browser, with the game's own card icon. The
-launcher can download a backup and restore it (also to move saves to another
-device or address).
+*Save Game* y *Load Game* en la pantalla de título usan una memory card virtual
+de 15 ranuras, guardada en el navegador y con el icono propio del juego. El
+launcher permite descargar una copia de seguridad y restaurarla (también para
+llevar las partidas a otro aparato o a otra dirección).
 
-## Install as an app ##
+## Instalar como app ##
 
-The page is a PWA: add it to the home screen and it opens full screen and
-works without a connection once installed. Its icon is taken from your own
-game data (the memory card icon). A new version shows an *Update* notice.
+La página es una PWA: añádela a la pantalla de inicio y se abre a pantalla
+completa y funciona sin conexión una vez instalada. Su icono sale de tus propios
+datos del juego (el icono de la memory card). Cuando hay una versión nueva
+aparece un aviso *Update*.
 
-- **iPhone / iPad (Safari)**: Share → *Add to Home Screen* → *Add*.
-- **Android (Chrome)**: ⋮ → *Install app* → *Install*.
+- **iPhone / iPad (Safari)**: Compartir → *Añadir a pantalla de inicio* → *Añadir*.
+- **Android (Chrome)**: ⋮ → *Instalar app* → *Instalar*.
 
-## Building ##
+## Compilar ##
 
-Needs [Emscripten](https://emscripten.org) (emsdk):
+Necesitas [Emscripten](https://emscripten.org) (emsdk):
 
 ```bash
 source ~/emsdk/emsdk_env.sh
@@ -150,20 +152,21 @@ bash web/build.sh
 python3 -m http.server 8800 -d build-web/dist
 ```
 
-Then open http://localhost:8800. Options: `DEBUG=0` for a smaller build
-without debug data, `OPT`, `MIDI`, `OUT`. More in [doc/web.md](doc/web.md).
+Después abre http://localhost:8800. Opciones: `DEBUG=0` para una versión más
+ligera sin datos de depuración, `OPT`, `MIDI` y `OUT`. Más detalles en
+[doc/web.md](doc/web.md).
 
-To offer *Download and play*, make the parts from your disc and put them in
-`web/data/` before building:
+Para ofrecer *Download and play*, crea las partes a partir de tu disco y ponlas
+en `web/data/` antes de compilar:
 
 ```bash
 python3 tools/pack/make_c1_pack.py "Crash Bandicoot (USA).bin"
 python3 tools/pack/split_pack.py c1-pack.zip
 ```
 
-## Publishing on GitHub Pages ##
+## Publicar en GitHub Pages ##
 
-Pages serves `docs/` from the `web-port` branch:
+Pages publica `docs/` desde la rama `web-port`:
 
 ```bash
 DEBUG=0 bash web/build.sh
@@ -171,243 +174,229 @@ cp -R build-web/dist/. docs/ && rm -f docs/c1.wasm.map
 git add -A docs && git add -f docs/data docs/c1-pack-tool.zip
 ```
 
-`docs/data/` holds the game data parts; keep the repository private if they
-are there.
+`docs/data/` contiene las partes con los datos del juego; si están ahí, mantén
+el repositorio privado.
 
-## Project layout ##
+## Estructura del proyecto ##
 
-| Path | What |
+| Ruta | Qué es |
 | --- | --- |
-| `src/` | The C1 decompilation (engine), with small `__EMSCRIPTEN__` hooks |
-| `src/pc/gfx/gl.c` | WebGL renderer: resolution, antialiasing, wide view, credit |
-| `src/pc/card.c` | Virtual memory card |
-| `web/` | Page (launcher), touch controls, download, mods (`mods.c`), title menu entry (`menulink.c`), build script |
-| `tools/pack/` | Disc → game ZIP, split into parts, app icons |
-| `docs/` | Published build for GitHub Pages |
-| `doc/web.md` | Technical notes on the web port |
+| `src/` | La descompilación C1 (el motor), con pequeños ganchos `__EMSCRIPTEN__` |
+| `src/pc/gfx/gl.c` | Renderizador WebGL: resolución, antialiasing, vista ancha, crédito |
+| `src/pc/card.c` | Memory card virtual |
+| `web/` | Página (launcher), controles táctiles, descarga, mods (`mods.c`), opción del menú de título (`menulink.c`) y script de compilación |
+| `tools/pack/` | Disco → ZIP del juego, división en partes, iconos de la app |
+| `docs/` | Versión publicada para GitHub Pages |
+| `doc/web.md` | Notas técnicas del port web |
 
-## Credits ##
+## Créditos ##
 
-- Web port, launcher and mods: [Bardock](https://x.com/bardock_dev).
-- Engine: the C1 decompilation (below) and its authors.
-- Launcher template: [gabom88/launcher-gamepad](https://github.com/gabom88/launcher-gamepad).
-- Crash Bandicoot © its owners. This project is not affiliated with them.
+- Port web, launcher y mods: [Bardock](https://x.com/bardock_dev).
+- Motor: la descompilación C1 (abajo) y sus autores.
+- Plantilla del launcher: [gabom88/launcher-gamepad](https://github.com/gabom88/launcher-gamepad).
+- Crash Bandicoot © sus dueños. Este proyecto no está afiliado a ellos.
 
 ---
 
-## About C1 (the decompilation) ##
+## Sobre C1 (la descompilación) ##
 
-This is a decompilation and native PC port of the game *Crash Bandicoot* in C.
+Es una descompilación y port nativo a PC del juego *Crash Bandicoot*, en C.
 
-The code is designed to compile for both PS1 and PC. At the moment only PC-specific code is working.
+El código está pensado para compilar tanto para PS1 como para PC. Por ahora solo funciona el código específico de PC.
 
-## Status ##
+### Estado ###
 
-- **Code:** 100% ported
-- **Functionality:** 95%
+- **Código:** 100 % portado
+- **Funcionalidad:** 95 %
 
-The game is mostly playable with only a small number of remaining [issues](doc/issues.md).
+El juego es jugable casi por completo, con unos pocos [problemas](doc/issues.md) pendientes.
 
-## Compiling ##
+### Compilar la versión de PC ###
 
-C1 uses **CMake (3.20+)** for its build system. The game engine strictly relies on 32-bit pointer layouts and arithmetic; **only 32-bit (x86 / i686 / Win32) target binaries are currently supported.**
+C1 usa **CMake (3.20+)** como sistema de compilación. El motor depende estrictamente de punteros y aritmética de 32 bits; **por ahora solo se admiten binarios de 32 bits (x86 / i686 / Win32).**
 
-### Linux (Ubuntu / Debian) ###
+#### Linux (Ubuntu / Debian) ####
 
-A 32-bit multilib toolchain is required on 64-bit hosts. Ensure a multilib compiler toolchain is installed:
+En sistemas de 64 bits hace falta una toolchain multilib de 32 bits:
 ```bash
 sudo apt update
 sudo apt install cmake build-essential gcc-multilib g++-multilib
 ```
 
-Then simply build the project:
+Y después compila el proyecto:
 ```bash
 make
 ```
 
-A wrapper `Makefile` is provided in the project root that automatically invokes CMake with the correct multiarch arguments and target configuration. By default, CMake will automatically query `dpkg` / `apt-get` during configuration to install all required packages.
+En la raíz hay un `Makefile` que llama a CMake con los argumentos multiarch y la configuración correctos. Por defecto, CMake consulta `dpkg` / `apt-get` durante la configuración para instalar los paquetes necesarios.
 
-### Windows (Visual Studio 2019 / 2022) ###
+#### Windows (Visual Studio 2019 / 2022) ####
 
-> C1 requires the **LLVM Clang-CL** toolchain (`clang-cl.exe`). **Building with standard MSVC (`cl.exe`) is currently unsupported.**
+> C1 necesita la toolchain **LLVM Clang-CL** (`clang-cl.exe`). **Compilar con MSVC estándar (`cl.exe`) no está soportado por ahora.**
 
-Ensure the **C++ Clang Compiler for Windows** component is installed via the Visual Studio Installer (under *Desktop development with C++*).
+Instala el componente **C++ Clang Compiler for Windows** desde el instalador de Visual Studio (en *Desarrollo para el escritorio con C++*).
 
-1. Open Visual Studio.
-2. Select **Open a local folder** and choose the `c1` repository directory.
-3. Visual Studio will automatically detect `CMakeLists.txt` and generate the project cache.
-4. Select **Build All** (`Ctrl+Shift+B`).
+1. Abre Visual Studio.
+2. Elige **Abrir una carpeta local** y selecciona la carpeta del repositorio.
+3. Visual Studio detecta `CMakeLists.txt` y genera la caché del proyecto.
+4. Elige **Compilar todo** (`Ctrl+Mayús+B`).
 
-When building with pre-compiled packages (`BUILD_DEPS=OFF`), CMake automatically downloads pre-compiled 32-bit binaries for SDL2 and FluidSynth into `deps/`. On post-build, all runtime DLLs (SDL2, FluidSynth, and its companion GLib/Intl libraries) are staged directly alongside `c1.exe` in the root project folder.
+Con paquetes precompilados (`BUILD_DEPS=OFF`), CMake descarga binarios de 32 bits de SDL2 y FluidSynth en `deps/`. Al terminar la compilación, todas las DLL necesarias (SDL2, FluidSynth y sus bibliotecas GLib/Intl) se copian junto a `c1.exe` en la carpeta raíz.
 
-### Dependencies Summary ###
-#### PC ####
-- C11 and C++17 compilers (GCC, Clang, or Clang-CL; `cl.exe` unsupported)
-- CMake 3.20 or newer
+#### Dependencias ####
+##### PC #####
+- Compiladores C11 y C++17 (GCC, Clang o Clang-CL; `cl.exe` no soportado)
+- CMake 3.20 o posterior
 - OpenGL 2.0+
 - SDL 2 (2.30.x)
 - FluidSynth (2.3.x)
-- Dear ImGui / cimgui (fetched and built automatically from source)
+- Dear ImGui / cimgui (se descargan y compilan automáticamente)
 
-On Ubuntu/Debian, all dependencies can be pre-retrieved (as an optional step before running `make`):
+En Ubuntu/Debian, todas las dependencias se pueden instalar antes (paso opcional antes de `make`):
 
-- **64-bit:**
+- **64 bits:**
   ```bash
   sudo dpkg --add-architecture i386
   sudo apt update
   sudo apt install build-essential gcc-multilib g++-multilib libstdc++6:i386 libgl1-mesa-dev:i386 libsdl2-dev:i386 libfluidsynth-dev:i386
   ```
-- **32-bit:**
+- **32 bits:**
   ```bash
   sudo apt install cmake build-essential libstdc++6 libgl1-mesa-dev libsdl2-dev libfluidsynth-dev
   ```
 
-#### PS1 ####
-*(Note: PS1 target build is currently non-functional)*
+##### PS1 #####
+*(Nota: la compilación para PS1 no funciona por ahora)*
 - Psy-Q SDK
 
-### Build Options ###
+#### Opciones de compilación ####
 
-The build system provides the following configuration toggles via CMake:
-
-| Option | Default | Description |
+| Opción | Por defecto | Descripción |
 | :--- | :--- | :--- |
-| `BUILD_DEPS` | `OFF` | When `OFF`, searches locally or automatically downloads/installs pre-compiled libraries (APT multiarch on Linux, pre-compiled packages on Windows). When `ON`, fetches and compiles SDL2 and FluidSynth from source via FetchContent. |
-| `BUILD_SHARED_LIBS` | `OFF` | When building dependencies from source (`BUILD_DEPS=ON`), controls whether dependencies are built as shared DLLs/SOs or static libraries. |
+| `BUILD_DEPS` | `OFF` | Con `OFF`, busca las bibliotecas en el sistema o descarga e instala versiones precompiladas (APT multiarch en Linux, paquetes precompilados en Windows). Con `ON`, descarga y compila SDL2 y FluidSynth desde el código fuente con FetchContent. |
+| `BUILD_SHARED_LIBS` | `OFF` | Al compilar las dependencias desde el código (`BUILD_DEPS=ON`), decide si se compilan como bibliotecas dinámicas (DLL/SO) o estáticas. |
 
-### Web (browser) ###
+### Ejecutar la versión de PC ###
 
-An Emscripten build that runs in the browser lives in `web/`:
-
-```bash
-web/build.sh
-python3 -m http.server -d build-web/dist
-```
-
-See [doc/web.md](doc/web.md) for requirements, options and current status.
-
-## Running ##
-
-To run C1, ensure the asset files are present, then execute the binary from the root project directory:
+Para ejecutar C1, comprueba que están los archivos del juego y ejecuta el binario desde la carpeta raíz:
 
 - **Linux:** `./c1`
 - **Windows:** `c1.exe`
 
-Asset files (`.NSD` and `.NSF`) from a *Crash Bandicoot* PS1 game disc are required:
-1. Locate the files in the `/S0`, `/S1`, `/S2`, and `/S3` directories on the game disc.
-2. Copy all `.NSD` and `.NSF` files into the local `streams/` directory.
-3. Rename all copied asset filenames from uppercase (`S00000%%.NS[F,D]`) to lowercase (`s00000%%.ns[f,d]`).
+Hacen falta los archivos (`.NSD` y `.NSF`) de un disco de *Crash Bandicoot* de PS1:
+1. Están en las carpetas `/S0`, `/S1`, `/S2` y `/S3` del disco.
+2. Copia todos los `.NSD` y `.NSF` en la carpeta `streams/`.
+3. Cambia los nombres de mayúsculas (`S00000%%.NS[F,D]`) a minúsculas (`s00000%%.ns[f,d]`).
 
-The game is hardcoded to boot into level `25` (title sequence and main menu screen(s)) by default. To select a different boot level, adjust `LID_BOOTLEVEL` in `src/common.h` and recompile.
+Por defecto el juego arranca en el nivel `25` (secuencia de título y menú principal). Para arrancar en otro nivel, cambia `LID_BOOTLEVEL` en `src/common.h` y vuelve a compilar.
 
-## Controls ##
+### Controles de la versión de PC ###
 
-### Joystick
+#### Mando
 
-| Control         | Key                | Control         | Key                |
+| Botón           | Tecla              | Botón           | Tecla              |
 | :---            | :---               | :---            | :---               |
-| **X**           | <kbd>Z</kbd>       | **L1**          | <kbd>A</kbd>       | 
-| **Square**      | <kbd>X</kbd>       | **R1**          | <kbd>S</kbd>       | 
-| **Circle**      | <kbd>C</kbd>       | **L2**          | <kbd>Q</kbd>       | 
-| **Triangle**    | <kbd>V</kbd>       | **R2**          | <kbd>W</kbd>       |
-| **D-Pad Up**    | <kbd>&#8593;</kbd> | **Start**       | <kbd>Enter</kbd>   |
-| **D-Pad Down**  | <kbd>&#8595;</kbd> | **Select**      | <kbd>Space</kbd>   |
-| **D-Pad Left**  | <kbd>&#8592;</kbd> |
-| **D-Pad Right** | <kbd>&#8594;</kbd> |
+| **X**           | <kbd>Z</kbd>       | **L1**          | <kbd>A</kbd>       |
+| **Cuadrado**    | <kbd>X</kbd>       | **R1**          | <kbd>S</kbd>       |
+| **Círculo**     | <kbd>C</kbd>       | **L2**          | <kbd>Q</kbd>       |
+| **Triángulo**   | <kbd>V</kbd>       | **R2**          | <kbd>W</kbd>       |
+| **Arriba**      | <kbd>&#8593;</kbd> | **Start**       | <kbd>Enter</kbd>   |
+| **Abajo**       | <kbd>&#8595;</kbd> | **Select**      | <kbd>Espacio</kbd> |
+| **Izquierda**   | <kbd>&#8592;</kbd> |
+| **Derecha**     | <kbd>&#8594;</kbd> |
 
+#### Otros
 
-### Other
+| Acción                                         | Tecla          |
+| :---                                           | :---           |
+| **Mostrar/ocultar la GUI del juego**           | <kbd>Esc</kbd> |
+| **Dar o quitar el foco del teclado a la GUI**  | <kbd>Tab</kbd> |
 
-| Control                               | Key            |
-| :---                                  | :---           |
-| **Toggle in-game GUI**                | <kbd>Esc</kbd> |
-| **Toggle in-game GUI keyboard focus** | <kbd>Tab</kbd> |
+### Estructura de C1 ###
+Estructura del proyecto, con la descripción de cada archivo.
 
-## Structure ##
-Project structure is listed below, including descriptions for each file.
-
-Note that further documentation can be found in the `doc` directory.
+Hay más documentación en la carpeta `doc`.
 ```
 .
-├── doc                      # documentation
-│   ├── changelog.md         # project changelog
-│   ├── issues.md            # project issues
-│   ├── coding.md            # project coding standards
-│   ├── outline.md           # game outline
-│   ├── funcs.md             # function descriptions
-│   ├── files.md             # detailed file descriptions (incomplete)
-│   └── memmap.xlsx          # memory map
-├── src                      # source code
-│   ├── formats              # entry [item] formats
-│   │   ├── cvtx.h           # cvtx type entry item formats
-│   │   ├── gool.h           # gool type entry item formats
-│   │   ├── imag.h           # imag type entry item formats
-│   │   ├── inst.h           # inst type entry item formats
-│   │   ├── ipal.h           # ipal type entry item formats
-│   │   ├── mdat.h           # mdat type entry item formats
-│   │   ├── pbak.h           # pbak type entry item formats
-│   │   ├── slst.h           # slst type entry item formats
-│   │   ├── svtx.h           # svtx type entry item formats
-│   │   ├── tgeo.h           # tgeo type entry item formats
-│   │   ├── wgeo.h           # wgeo type entry item formats
-│   │   └── zdat.h           # zdat type entry item formats
-│   ├── pc                   # pc-specific code (non-inline)
-│   │   ├── gfx              # pc graphics
-│   │   │   ├── gl.c,h       # OpenGL backend (2D primitive rasterization)
-│   │   │   ├── tex.c,h      # texture cache
-│   │   │   └── pcgfx.h      # graphics primitives
-│   │   │── sound            # pc sound
-│   │   │   ├── audio.c,h    # audio/sfx backend
-│   │   │   ├── midi.c,h     # midi backend
-│   │   │   ├── util.c,h     # utility functions for SEQ/VAB conversion
-│   │   │   └── formats      # audio and midi formats
-│   │   │       ├── psx.h    # psx SEP, SEQ, VAB, and VAG formats
-│   │   │       ├── sf2.h    # soundfont (sf2) format
-│   │   │       └── smf.h    # standard midi format
-│   │   │── init.c,h         # pc-specific initialization (incl. SDL)
-│   │   │── math.c,h         # fixed point implementations of math functions
-│   │   │── pad.c,h          # joypad emulation
-│   │   └── time.c,h         # tick counter
-│   ├── psx                  # psx-specific code (non-inline)
+├── doc                      # documentación
+│   ├── changelog.md         # historial de cambios
+│   ├── issues.md            # problemas conocidos
+│   ├── coding.md            # normas de código
+│   ├── outline.md           # esquema del juego
+│   ├── funcs.md             # descripción de funciones
+│   ├── files.md             # descripción detallada de archivos (incompleta)
+│   └── memmap.xlsx          # mapa de memoria
+├── src                      # código fuente
+│   ├── formats              # formatos de entradas [items]
+│   │   ├── cvtx.h           # cvtx formatos de items de entradas
+│   │   ├── gool.h           # gool formatos de items de entradas
+│   │   ├── imag.h           # imag formatos de items de entradas
+│   │   ├── inst.h           # inst formatos de items de entradas
+│   │   ├── ipal.h           # ipal formatos de items de entradas
+│   │   ├── mdat.h           # mdat formatos de items de entradas
+│   │   ├── pbak.h           # pbak formatos de items de entradas
+│   │   ├── slst.h           # slst formatos de items de entradas
+│   │   ├── svtx.h           # svtx formatos de items de entradas
+│   │   ├── tgeo.h           # tgeo formatos de items de entradas
+│   │   ├── wgeo.h           # wgeo formatos de items de entradas
+│   │   └── zdat.h           # zdat formatos de items de entradas
+│   ├── pc                   # código específico de PC (no inline)
+│   │   ├── gfx              # gráficos de PC
+│   │   │   ├── gl.c,h       # backend OpenGL (rasterizado de primitivas 2D)
+│   │   │   ├── tex.c,h      # caché de texturas
+│   │   │   └── pcgfx.h      # primitivas gráficas
+│   │   │── sound            # sonido de PC
+│   │   │   ├── audio.c,h    # backend de audio/efectos
+│   │   │   ├── midi.c,h     # backend MIDI
+│   │   │   ├── util.c,h     # utilidades de conversión SEQ/VAB
+│   │   │   └── formats      # formatos de audio y MIDI
+│   │   │       ├── psx.h    # formatos SEP, SEQ, VAB y VAG de PSX
+│   │   │       ├── sf2.h    # formato soundfont (sf2)
+│   │   │       └── smf.h    # formato MIDI estándar
+│   │   │── init.c,h         # inicialización de PC (incl. SDL)
+│   │   │── math.c,h         # funciones matemáticas en coma fija
+│   │   │── pad.c,h          # emulación del mando
+│   │   └── time.c,h         # contador de ticks
+│   ├── psx                  # código específico de PSX (no inline)
 │   │   ├── card.c,h         # memory card
-│   │   ├── cdr.c,h          # cd-rom
-│   │   ├── gpu.c,h          # gpu interface (2D primitive rasterization)
-│   │   ├── init.c,h         # psx-specific initialization
-│   │   ├── r3000a.s         # r3000a assembly code; includes all functions from the game that were originally written in assembly
-│   │   ├── r3000a.c         # c equivalents of the code in r3000a.s; here for sake of readability
-│   │   └── r3000a.h         # header for r3000a.s and r3000a.c
-│   ├── common.h             # common includes, macros, and codes
-│   ├── geom.h               # geometric primitives (point, vector, angle, rect, matrix etc.)
-│   ├── globals.h            # GOOL globals
-│   ├── audio.c,h            # audio engine
-│   ├── cam.c,h              # camera engine
-│   ├── gfx.c,h              # upper-level graphics code
-│   ├── gool.c,h             # GOOL object engine
-│   ├── level.c,h            # level state and zone functions
-│   ├── main.c,h             # main function and game loop
-│   ├── math.c,h             # misc math functions
-│   ├── midi.c,h             # midi/seq engine
-│   ├── misc.c,h             # per-frame updates for world shader parameters
-│   ├── ns.c,h               # paging/entry subsystem
-│   ├── pad.c,h              # joypad interface
-│   ├── pbak.c,h             # demo playback
-│   ├── slst.c,h             # polygon id sort lists
-│   ├── solid.c,h            # solidity and collision detection and movement limiting
-│   ├── title.c,h            # handles title screen loading, transition between title states, and drawing of title card backdrops
-│   ├── util                 # utilities
-│   │   ├── list.c,h         # generic linked list
-│   │   └── tree.c,h         # generic tree
-│   └── ext                  # extensions to original game code
-│       ├── lib              # libraries
-│       │   ├── gui.c        # minimal GUI library ([c]imgui thin wrapper)
-│       │   ├── refl.c       # minimal type reflection library
-│       │   └── cimgui       # cimgui and imgui
-│       ├── gui.c,h          # in-game GUI
-│       ├── refl.c,h         # game-specific type metadata
-│       └── disgool.c,h      # GOOL disassembler
-├── streams                  # game assets (.NSD/.NSF files)
-├── CMakeLists.txt           # CMake build script
-├── CMakeSettings.json       # Visual Studio CMake presets
-├── Makefile                 # project makefile
-└── README.md                # project overview; this file
+│   │   ├── cdr.c,h          # CD-ROM
+│   │   ├── gpu.c,h          # interfaz de la GPU (rasterizado de primitivas 2D)
+│   │   ├── init.c,h         # inicialización de PSX
+│   │   ├── r3000a.s         # código ensamblador r3000a: las funciones del juego escritas originalmente en ensamblador
+│   │   ├── r3000a.c         # equivalentes en C de r3000a.s, para facilitar la lectura
+│   │   └── r3000a.h         # cabecera de r3000a.s y r3000a.c
+│   ├── common.h             # includes, macros y códigos comunes
+│   ├── geom.h               # primitivas geométricas (punto, vector, ángulo, rect, matriz…)
+│   ├── globals.h            # globales de GOOL
+│   ├── audio.c,h            # motor de audio
+│   ├── cam.c,h              # motor de cámara
+│   ├── gfx.c,h              # gráficos de alto nivel
+│   ├── gool.c,h             # motor de objetos GOOL
+│   ├── level.c,h            # estado del nivel y zonas
+│   ├── main.c,h             # función main y bucle del juego
+│   ├── math.c,h             # funciones matemáticas varias
+│   ├── midi.c,h             # motor MIDI/SEQ
+│   ├── misc.c,h             # actualización por fotograma de parámetros de shaders
+│   ├── ns.c,h               # subsistema de paginación/entradas
+│   ├── pad.c,h              # interfaz del mando
+│   ├── pbak.c,h             # reproducción de demos
+│   ├── slst.c,h             # listas de orden de polígonos
+│   ├── solid.c,h            # solidez, colisiones y límites de movimiento
+│   ├── title.c,h            # pantalla de título: carga, transiciones y fondos
+│   ├── util                 # utilidades
+│   │   ├── list.c,h         # lista enlazada genérica
+│   │   └── tree.c,h         # árbol genérico
+│   └── ext                  # extensiones al código original
+│       ├── lib              # bibliotecas
+│       │   ├── gui.c        # GUI mínima (capa sobre [c]imgui)
+│       │   ├── refl.c       # reflexión de tipos mínima
+│       │   └── cimgui       # cimgui e imgui
+│       ├── gui.c,h          # GUI dentro del juego
+│       ├── refl.c,h         # metadatos de tipos del juego
+│       └── disgool.c,h      # desensamblador de GOOL
+├── streams                  # datos del juego (archivos .NSD/.NSF)
+├── CMakeLists.txt           # script de compilación CMake
+├── CMakeSettings.json       # ajustes CMake de Visual Studio
+├── Makefile                 # makefile del proyecto
+└── README.md                # presentación del proyecto; este archivo
 ```
