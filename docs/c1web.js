@@ -686,21 +686,55 @@
   var sourcesOpen = false;
   $('sources-toggle').addEventListener('click', function () { sourcesOpen = true; refresh(); });
 
-  /* names of the levels, by level id (src/common.h) */
-  var LEVEL_NAMES = {
-    '2': 'Lava cave (unused)', '3': 'Cortex Power', '4': 'Cave (unused)', '5': 'Generator Room', '6': 'Heavy Machinery',
-    '7': 'Toxic Waste', '8': 'Pinstripe', '9': 'N. Sanity Beach', 'a': 'Papu Papu', 'c': 'Jungle Rollers',
-    'e': 'Boulders', 'f': 'Upstream', '11': 'Hog Wild', '12': 'The Great Gate', '13': 'Boulder Dash',
-    '14': 'Road to Nowhere', '15': 'Rolling Stones', '16': 'The High Road', '17': 'Ripper Roo', '18': 'Up the Creek',
-    '1a': 'Native Fortress', '1b': 'Dr. Nitrus Brio', '1c': 'Temple Ruins', '1d': 'Jaws of Darkness', '1e': 'Whole Hog',
-    '1f': 'Dr. Neo Cortex', '20': 'The Lost City', '21': 'Koala Kong', '22': 'Stormy Ascent', '23': 'Sunset Vista',
-    '24': 'Tawna bonus 1', '25': 'Brio bonus', '26': 'Bonus round', '28': 'Lights Out', '29': 'The Lab',
-    '2a': 'Fumbling in the Dark', '2c': 'The Great Hall', '2d': 'Level end', '2e': 'Slippery Climb',
-    '33': 'Tawna bonus 2', '34': 'Cortex bonus', '37': 'Castle Machinery', '38': 'Intro', '39': 'Ending'
-  };
-  function levelName(id) {
-    var key = String(id).toLowerCase().replace(/^0+/, '');
-    return (LEVEL_NAMES[key] || 'Level') + ' (0x' + key.toUpperCase() + ')';
+  /* The levels by island, in the order of the game's map, then bonus rounds
+     and the rest (level ids from src/common.h). */
+  var LEVEL_GROUPS = [
+    ['N. Sanity Island', [['9', 'N. Sanity Beach'], ['c', 'Jungle Rollers'], ['12', 'The Great Gate'], ['e', 'Boulders'],
+      ['f', 'Upstream'], ['a', 'Boss: Papu Papu'], ['15', 'Rolling Stones'], ['11', 'Hog Wild'], ['1a', 'Native Fortress'],
+      ['18', 'Up the Creek'], ['17', 'Boss: Ripper Roo']]],
+    ['Wumpa Island', [['20', 'The Lost City'], ['1c', 'Temple Ruins'], ['14', 'Road to Nowhere'], ['13', 'Boulder Dash'],
+      ['1e', 'Whole Hog'], ['23', 'Sunset Vista'], ['21', 'Boss: Koala Kong']]],
+    ['Cortex Island', [['6', 'Heavy Machinery'], ['3', 'Cortex Power'], ['5', 'Generator Room'], ['7', 'Toxic Waste'],
+      ['8', 'Boss: Pinstripe'], ['16', 'The High Road'], ['2e', 'Slippery Climb'], ['28', 'Lights Out'],
+      ['2a', 'Fumbling in the Dark'], ['1d', 'Jaws of Darkness'], ['37', 'Castle Machinery'], ['1b', 'Boss: Dr. Nitrus Brio'],
+      ['29', 'The Lab'], ['2c', 'The Great Hall'], ['1f', 'Boss: Dr. Neo Cortex'], ['22', 'Stormy Ascent']]],
+    ['Bonus rounds', [['24', 'Tawna bonus 1'], ['33', 'Tawna bonus 2'], ['25', 'Brio bonus'], ['34', 'Cortex bonus'], ['26', 'Bonus round']]],
+    ['Other', [['38', 'Intro'], ['39', 'Ending'], ['2d', 'Level end'], ['2', 'Lava cave (unused)'], ['4', 'Cave (unused)']]]
+  ];
+
+  /* fills the Start at list: title screen first, then a group per island
+     (with each stage numbered as on the map), bonus rounds and the rest */
+  function fillBootLevels(pick, levelsStored, titleId) {
+    var have = {};
+    levelsStored.forEach(function (id) { have[String(id).toLowerCase().replace(/^0+/, '')] = id; });
+    var add = function (parent, value, text) {
+      var opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = text;
+      parent.appendChild(opt);
+    };
+    pick.innerHTML = '';
+    var tkey = titleId.toLowerCase();
+    if (have[tkey] !== undefined) { add(pick, '', 'Title screen (normal start)'); delete have[tkey]; }
+    LEVEL_GROUPS.forEach(function (g) {
+      var group = null, n = 0;
+      g[1].forEach(function (lv) {
+        var boss = lv[1].indexOf('Boss: ') === 0;
+        if (!boss && g[0].indexOf('Island') > 0) { n++; }
+        if (have[lv[0]] === undefined) { return; }
+        if (!group) { group = document.createElement('optgroup'); group.label = g[0]; pick.appendChild(group); }
+        var label = boss || g[0].indexOf('Island') < 0 ? lv[1] : 'Level ' + n + ' · ' + lv[1];
+        add(group, have[lv[0]], label + ' (0x' + lv[0].toUpperCase() + ')');
+        delete have[lv[0]];
+      });
+    });
+    var rest = Object.keys(have);
+    if (rest.length) {
+      var other = document.createElement('optgroup');
+      other.label = 'Unknown';
+      pick.appendChild(other);
+      rest.forEach(function (k) { add(other, have[k], 'Level 0x' + k.toUpperCase()); });
+    }
   }
 
   function refresh(message) {
@@ -713,13 +747,7 @@
     if (requestedLevel && levelsStored.indexOf(requestedLevel) >= 0) { bootLevel = requestedLevel; requestedLevel = ''; }
     if (levelsStored.indexOf(bootLevel) < 0) { bootLevel = levelsStored.indexOf(titleId) >= 0 || !levelsStored.length ? '' : levelsStored[0]; }
     var bootPick = $('boot-level');
-    bootPick.innerHTML = '';
-    levelsStored.slice().sort(function (a, b) { return (b === titleId) - (a === titleId); }).forEach(function (id) {
-      var opt = document.createElement('option');
-      opt.value = id === titleId ? '' : id;
-      opt.textContent = id === titleId ? 'Title screen (normal start)' : levelName(id);
-      bootPick.appendChild(opt);
-    });
+    fillBootLevels(bootPick, levelsStored, titleId);
     bootPick.value = bootLevel;
     $('boot-row').hidden = levelsStored.length < 2 && !bootLevel;
     var hasTitle = bootLevel ? true : levelsStored.indexOf(titleId) >= 0;
