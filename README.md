@@ -4,7 +4,8 @@ Play the C1 decompilation of *Crash Bandicoot* in the browser: WebAssembly,
 WebGL, touch controls, gamepads, a virtual memory card, and an installable
 app that works offline.
 
-**Play:** https://gabom88.github.io/crash-bandicoot-webport/
+**Play:** https://gabom88.github.io/crash-bandicoot-webport/\
+**Repository:** https://github.com/gabom88/crash-bandicoot-webport
 
 The page has no game data. Bring your own copy: choose the `.bin` of your
 NTSC-U disc (SCUS-94900), or a game ZIP made with the converter linked on the page.
