@@ -11,7 +11,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#140f0b">
+<meta name="theme-color" content="#0b140c">
 <meta name="description" content="Crash Bandicoot web port by Bardock: the classic, in your browser and offline. Bring your own copy of the game.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -112,10 +112,6 @@
           <label class="switch-row toggle-field"><span><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Skip the logo screens</span><input id="opt-skip-intro" type="checkbox" role="switch"></label>
           <p class="field-help">Goes straight to the title screen.</p>
         </div>
-        <div class="setting-field">
-          <label class="switch-row toggle-field"><span><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg> Debug panel</span><input id="opt-debug-start" type="checkbox" role="switch"></label>
-          <p class="field-help">Live engine state and log next to the game (F2).</p>
-        </div>
         <div class="setting-field wide" id="boot-row" hidden>
           <label for="boot-level"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg> Start at</label>
           <select id="boot-level"></select>
@@ -124,6 +120,28 @@
       </div>
 
       <div class="mods">
+        <h3 class="mods-title">Saved games <span class="mods-sub">A memory card in this browser, 15 slots</span></h3>
+        <div class="mod-item mod-wide">
+          <span class="mod-icon" aria-hidden="true"><svg><use href="#i-card"/></svg></span>
+          <label>Memory card</label>
+          <p>The game saves here. Choose <strong>Load Game</strong> on the title screen to continue.</p>
+          <div class="actions">
+            <button id="saves-export" type="button" hidden>Download backup</button>
+            <label class="button" id="saves-import-label">Restore backup<input type="file" id="saves-import" accept=".dat,application/octet-stream" hidden></label>
+            <button id="saves-delete" class="ghost" type="button" hidden>Delete saved games</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="fold" id="advanced">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-wrench"/></svg> Advanced</summary>
+        <div class="settings-fields adv-fields">
+        <div class="setting-field">
+          <label class="switch-row toggle-field"><span><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg> Debug panel</span><input id="opt-debug-start" type="checkbox" role="switch"></label>
+          <p class="field-help">Live engine state and log next to the game (F2).</p>
+        </div>
+        </div>
+      <div class="mods adv-data">
         <h3 class="mods-title">Game data <span class="mods-sub" id="sources-sub">Everything stays on this device. Nothing is uploaded.</span></h3>
         <p class="center"><button id="sources-toggle" class="ghost" type="button" hidden>Load the game again or from another source</button></p>
         <div class="mod-grid" id="sources">
@@ -142,22 +160,6 @@
         </div>
       </div>
 
-      <div class="mods">
-        <h3 class="mods-title">Saved games <span class="mods-sub">A memory card in this browser, 15 slots</span></h3>
-        <div class="mod-item mod-wide">
-          <span class="mod-icon" aria-hidden="true"><svg><use href="#i-card"/></svg></span>
-          <label>Memory card</label>
-          <p>The game saves here. Choose <strong>Load Game</strong> on the title screen to continue.</p>
-          <div class="actions">
-            <button id="saves-export" type="button" hidden>Download backup</button>
-            <label class="button" id="saves-import-label">Restore backup<input type="file" id="saves-import" accept=".dat,application/octet-stream" hidden></label>
-            <button id="saves-delete" class="ghost" type="button" hidden>Delete saved games</button>
-          </div>
-        </div>
-      </div>
-
-      <details class="fold">
-        <summary><svg class="ico" aria-hidden="true"><use href="#i-wrench"/></svg> Advanced</summary>
         <h3>Game files</h3>
         <div class="actions">
           <label class="button" id="pick-files">Add .NSF / .NSD files<input type="file" id="files" accept=".nsf,.nsd,.NSF,.NSD" multiple hidden></label>

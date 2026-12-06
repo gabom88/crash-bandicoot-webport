@@ -5,21 +5,21 @@
  * and a red second colour). Colours elsewhere are variables. */
 :root {
   /* ── PERSONALIZAR: paleta del juego ─────────────────────────────────── */
-  --bg: #140f0b;            /* fondo de página */
-  --bg-2: #22170e;          /* fondo superior del degradado */
-  --card: #1e1712;          /* tarjetas */
-  --card-2: #2c221a;        /* botones / tarjetas elevadas */
-  --field: #120d09;         /* fondo de selects e interruptores */
-  --text: #f7ecdd;
-  --muted: #b8a691;
-  --dim: #8a7a68;
-  --accent: #ff8a1f;        /* color principal del juego (botón Jugar, iconos) */
-  --accent-2: #ffbe6b;      /* versión clara (degradados, textos de estado) */
-  --accent-deep: #9a3f08;   /* versión oscura (sombra 3D del botón Jugar) */
-  --accent-text: #1f0e02;   /* texto sobre --accent */
-  --fire: #e8402a;          /* color secundario (brillo tras personajes, alertas) */
-  --stripe-dark: #3a1f0b;   /* franja decorativa superior (alterna con --accent) */
-  --switch-off: #4a3b2e;
+  --bg: #0b140c;            /* fondo de página */
+  --bg-2: #13240f;          /* fondo superior del degradado */
+  --card: #12200f;          /* tarjetas */
+  --card-2: #1c301a;        /* botones / tarjetas elevadas */
+  --field: #09120a;         /* fondo de selects e interruptores */
+  --text: #eef6e4;
+  --muted: #a6ba98;
+  --dim: #788d6c;
+  --accent: #6cc644;        /* color principal del juego (botón Jugar, iconos) */
+  --accent-2: #a8e86c;      /* versión clara (degradados, textos de estado) */
+  --accent-deep: #2c6519;   /* versión oscura (sombra 3D del botón Jugar) */
+  --accent-text: #0a1905;   /* texto sobre --accent */
+  --fire: #ff8a1f;          /* color secundario (brillo tras personajes, alertas) */
+  --stripe-dark: #10240c;   /* franja decorativa superior (alterna con --accent) */
+  --switch-off: #33472d;
   /* ── Proporción del juego (ancho / alto) ────────────────────────────── */
   --game-aspect: 4 / 3;     /* the PlayStation picture */
   /* ──────────────────────────────────────────────────────────────────── */
@@ -451,7 +451,7 @@ a { color: var(--accent-2); }
 .logo-main {
   font-size: clamp(2rem, 7vw, 2.9rem); font-weight: 900; font-style: italic; letter-spacing: -.01em; text-transform: uppercase;
   color: var(--accent-2);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-2) 60%, white), var(--accent) 60%, var(--fire));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fire) 45%, white), var(--fire) 60%, color-mix(in srgb, var(--fire) 70%, black));
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 3px 0 var(--stripe-dark)) drop-shadow(0 0 18px color-mix(in srgb, var(--fire) 35%, transparent));
   text-wrap: balance;
@@ -723,3 +723,6 @@ body.debug-on { --side: min(340px, 42vw); }
 #log { margin: 0; padding: 0 12px 12px; overflow: auto; color: #ffd7d2; font-size: 0.75rem; line-height: 1.4;
   white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
 .keybind { min-height: 36px; }
+
+.adv-fields { margin-top: .9rem; }
+.adv-data { margin-top: 1.2rem; }

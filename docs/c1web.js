@@ -686,6 +686,23 @@
   var sourcesOpen = false;
   $('sources-toggle').addEventListener('click', function () { sourcesOpen = true; refresh(); });
 
+  /* names of the levels, by level id (src/common.h) */
+  var LEVEL_NAMES = {
+    '2': 'Lava cave (unused)', '3': 'Cortex Power', '4': 'Cave (unused)', '5': 'Generator Room', '6': 'Heavy Machinery',
+    '7': 'Toxic Waste', '8': 'Pinstripe', '9': 'N. Sanity Beach', 'a': 'Papu Papu', 'c': 'Jungle Rollers',
+    'e': 'Boulders', 'f': 'Upstream', '11': 'Hog Wild', '12': 'The Great Gate', '13': 'Boulder Dash',
+    '14': 'Road to Nowhere', '15': 'Rolling Stones', '16': 'The High Road', '17': 'Ripper Roo', '18': 'Up the Creek',
+    '1a': 'Native Fortress', '1b': 'Dr. Nitrus Brio', '1c': 'Temple Ruins', '1d': 'Jaws of Darkness', '1e': 'Whole Hog',
+    '1f': 'Dr. Neo Cortex', '20': 'The Lost City', '21': 'Koala Kong', '22': 'Stormy Ascent', '23': 'Sunset Vista',
+    '24': 'Tawna bonus 1', '25': 'Brio bonus', '26': 'Bonus round', '28': 'Lights Out', '29': 'The Lab',
+    '2a': 'Fumbling in the Dark', '2c': 'The Great Hall', '2d': 'Level end', '2e': 'Slippery Climb',
+    '33': 'Tawna bonus 2', '34': 'Cortex bonus', '37': 'Castle Machinery', '38': 'Intro', '39': 'Ending'
+  };
+  function levelName(id) {
+    var key = String(id).toLowerCase().replace(/^0+/, '');
+    return (LEVEL_NAMES[key] || 'Level') + ' (0x' + key.toUpperCase() + ')';
+  }
+
   function refresh(message) {
     refreshSaves();
     updateTabIcon();
@@ -697,10 +714,10 @@
     if (levelsStored.indexOf(bootLevel) < 0) { bootLevel = levelsStored.indexOf(titleId) >= 0 || !levelsStored.length ? '' : levelsStored[0]; }
     var bootPick = $('boot-level');
     bootPick.innerHTML = '';
-    levelsStored.forEach(function (id) {
+    levelsStored.slice().sort(function (a, b) { return (b === titleId) - (a === titleId); }).forEach(function (id) {
       var opt = document.createElement('option');
       opt.value = id === titleId ? '' : id;
-      opt.textContent = id === titleId ? 'Title screen (normal start)' : 'Level 0x' + id.toUpperCase();
+      opt.textContent = id === titleId ? 'Title screen (normal start)' : levelName(id);
       bootPick.appendChild(opt);
     });
     bootPick.value = bootLevel;
@@ -712,6 +729,8 @@
     if (!hasTitle) { sourcesOpen = false; }
     $('sources-toggle').hidden = !hasTitle || sourcesOpen;
     $('sources').hidden = hasTitle && !sourcesOpen;
+    /* the ways to load the game live under Advanced: open it while there is no game */
+    if (!hasTitle || sourcesOpen) { $('advanced').open = true; }
     /* The download stays on offer with a game installed, as an update, unless
        that very pack is what is installed. */
     var manifest = readManifest();
