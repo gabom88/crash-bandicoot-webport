@@ -693,13 +693,13 @@
       ['f', 'Upstream'], ['a', 'Boss: Papu Papu'], ['15', 'Rolling Stones'], ['11', 'Hog Wild'], ['1a', 'Native Fortress'],
       ['18', 'Up the Creek'], ['17', 'Boss: Ripper Roo']]],
     ['Wumpa Island', [['20', 'The Lost City'], ['1c', 'Temple Ruins'], ['14', 'Road to Nowhere'], ['13', 'Boulder Dash'],
-      ['1e', 'Whole Hog'], ['23', 'Sunset Vista'], ['21', 'Boss: Koala Kong']]],
-    ['Cortex Island', [['6', 'Heavy Machinery'], ['3', 'Cortex Power'], ['5', 'Generator Room'], ['7', 'Toxic Waste'],
-      ['8', 'Boss: Pinstripe'], ['16', 'The High Road'], ['2e', 'Slippery Climb'], ['28', 'Lights Out'],
+      ['1e', 'Whole Hog'], ['23', 'Sunset Vista'], ['21', 'Boss: Koala Kong'], ['6', 'Heavy Machinery'], ['3', 'Cortex Power'],
+      ['5', 'Generator Room'], ['7', 'Toxic Waste'], ['8', 'Boss: Pinstripe']]],
+    ['Cortex Island', [['16', 'The High Road'], ['2e', 'Slippery Climb'], ['28', 'Lights Out'],
       ['2a', 'Fumbling in the Dark'], ['1d', 'Jaws of Darkness'], ['37', 'Castle Machinery'], ['1b', 'Boss: Dr. Nitrus Brio'],
-      ['29', 'The Lab'], ['2c', 'The Great Hall'], ['1f', 'Boss: Dr. Neo Cortex'], ['22', 'Stormy Ascent']]],
+      ['29', 'The Lab'], ['2c', 'The Great Hall'], ['1f', 'Boss: Dr. Neo Cortex']]],
     ['Bonus rounds', [['24', 'Tawna bonus 1'], ['33', 'Tawna bonus 2'], ['25', 'Brio bonus'], ['34', 'Cortex bonus'], ['26', 'Bonus round']]],
-    ['Other', [['38', 'Intro'], ['39', 'Ending'], ['2d', 'Level end'], ['2', 'Lava cave (unused)'], ['4', 'Cave (unused)']]]
+    ['Other', [['38', 'Intro'], ['39', 'Ending'], ['22', 'Stormy Ascent (cut)'], ['2d', 'Level end'], ['2', 'Lava cave (unused)'], ['4', 'Cave (unused)']]]
   ];
 
   /* fills the Start at list: title screen first, then a group per island
