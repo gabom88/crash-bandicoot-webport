@@ -21,7 +21,7 @@ extern ns_struct ns;
 extern gool_object *crash;
 extern pad pads[2];
 
-static int mod_lives, mod_masks, mod_run, mod_double, mod_far;
+static int mod_lives, mod_masks, mod_run, mod_double, mod_far, mod_skin;
 static int run_held;      /* Square is held (and taken away from the game) */
 static int air_frames;    /* frames since Crash left the ground */
 static int run_jump;      /* the jump started while running */
@@ -103,4 +103,67 @@ void WebModsFrame(void) {
     if (mod_masks && (int)health < (mod_masks << 8)) { health = mod_masks << 8; }
   }
   if (!crash) { seen_crash = 0; }
+}
+
+/* lists the objects of the level in the log (debug panel), to find the
+   models a level has */
+extern gool_handle handles[8];
+extern int GoolObjectHandleTraverseTreePreorder(gool_object*, int (*)(gool_object*,int), int);
+#include <stdio.h>
+#include "formats/gool.h"
+static int WebModsListOne(gool_object *obj, int arg) {
+  gool_header *h;
+  gool_anim *a;
+  if (!obj->global) { return 0; }
+  h = (gool_header*)obj->global->items[0];
+  a = (gool_anim*)obj->anim_seq;
+  printf("obj type=%d cat=0x%x anim=%s len=%d frame=%d%s\n", (int)h->type, (int)h->category,
+    a && a->type == 1 ? NSEIDToString(a->v.eid) : "-", a ? a->length : 0, (int)(obj->anim_frame >> 8),
+    obj == crash ? " (crash)" : "");
+  return 0;
+}
+EMSCRIPTEN_KEEPALIVE void WebModsListObjects(void) {
+  int i;
+  for (i = 0; i < 8; i++)
+    GoolObjectHandleTraverseTreePreorder((gool_object*)&handles[i], WebModsListOne, 0);
+}
+
+/* ---- play as Tawna (in the levels that hold her models) ---------------
+   Crash keeps playing as usual; only the model drawn for him changes:
+   Ta1B while he stands still, Ta2B while he moves. */
+EMSCRIPTEN_KEEPALIVE void WebSetSkin(int skin) { mod_skin = skin; }
+
+static eid_t EidFromName(const char *name) {
+  static const char alpha[] = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_!";
+  uint32_t v = 0;
+  int i, j;
+  for (i = 0; i < 5; i++) {
+    for (j = 0; j < 64 && alpha[j] != name[i]; j++) {}
+    v = (v << 6) | (j & 63);
+  }
+  return (eid_t)((v << 1) | 1);
+}
+
+extern entry *NSLookup(void*);
+extern uint32_t frames_elapsed;
+static int skin_missing_lid = -1;
+
+/* gool.c, when Crash's model is drawn: another model and frame, or 0 */
+entry *WebModsSkinModel(gool_object *obj, int *frame) {
+  entry_ref ref;
+  entry *en;
+  int moving;
+
+  if (!mod_skin || obj != crash || !ns.ldat) { return 0; }
+  if (skin_missing_lid == (int)ns.ldat->lid) { return 0; }
+  moving = obj->speed > 0x8000 || !((obj->state_flags & GOOL_FLAG_GROUND_STATE) || (obj->status_a & 1));
+  ref.eid = EidFromName(moving ? "Ta2BV" : "Ta1BV");
+  ref.is_eid = 1;
+  en = NSLookup(&ref);
+  if (!en || ISERRORCODE(en) || en->item_count <= 0) {
+    skin_missing_lid = ns.ldat->lid; /* not in this level: keep Crash */
+    return 0;
+  }
+  *frame = (frames_elapsed / 2) % en->item_count;
+  return en;
 }

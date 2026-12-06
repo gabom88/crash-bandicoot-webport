@@ -361,3 +361,6 @@ src/pad.c, src/gool.c, src/gfx.c and src/main.c, so the native build is unchange
 - Double jump: a second Cross in the air repeats the upward speed of the jump, once.
 - Far view, no fog: farther draw distance and the fog pass is skipped.
 - Counters on screen: fruit, lives, boxes and masks, drawn by the page.
+- Play as Tawna: in the levels that hold Tawna's models (her bonus rounds,
+  entries Ta1B and Ta2B), Crash is drawn with them: Ta1B standing, Ta2B moving.
+  His moves and collisions do not change. Other levels keep Crash.

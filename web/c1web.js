@@ -1944,11 +1944,12 @@
   })();
 
   /* ---- mods (web/mods.c) ------------------------------------------- */
-  var MODS = { 'mod-lives': 'lives', 'mod-masks': 'masks', 'mod-run': 'run', 'mod-double': 'double', 'mod-far': 'far', 'mod-hud': 'hud' };
+  var MODS = { 'mod-lives': 'lives', 'mod-masks': 'masks', 'mod-run': 'run', 'mod-double': 'double', 'mod-far': 'far', 'mod-hud': 'hud', 'mod-skin': 'skin' };
   prefs.mods = prefs.mods || {};
   function applyMods() {
     var m = prefs.mods;
     try { Module._WebSetMods(m.lives ? 1 : 0, +m.masks || 0, m.run ? 1 : 0, m.double ? 1 : 0, m.far ? 1 : 0); } catch (_) { /* engine not ready */ }
+    try { Module._WebSetSkin(m.skin ? 1 : 0); } catch (_) { /* engine not ready */ }
     $('mod-hud-box').hidden = !(m.hud && playing);
   }
   Object.keys(MODS).forEach(function (id) {

@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icons/icon-192.png">
 <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="c1web.css?v=20261206-214352">
+<link rel="stylesheet" href="c1web.css?v=20261206-230833">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,6 +53,7 @@
     <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.8"/><path d="M7 21l3.5-6 3 2.5V22M10.5 15 12 9l4 3h3.5M12 9 8 10.5 6.5 13M3 8h3M2 11.5h2.5"/></symbol>
     <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M7 8l5-5 5 5"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></symbol>
   </defs>
 </svg>
 
@@ -165,6 +166,11 @@
             <span class="mod-icon" aria-hidden="true"><svg><use href="#i-jump"/></svg></span>
             <label class="switch-row"><span>Double jump</span><input id="mod-double" type="checkbox" role="switch"></label>
             <p>Press ✕ again in the air for a second jump.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-star"/></svg></span>
+            <label class="switch-row"><span>Play as Tawna</span><input id="mod-skin" type="checkbox" role="switch"></label>
+            <p>In Tawna's bonus rounds, Crash takes her look (the other levels keep Crash).</p>
           </div>
           <div class="mod-item">
             <span class="mod-icon" aria-hidden="true"><svg><use href="#i-eye"/></svg></span>
@@ -440,13 +446,13 @@
   <button id="link-close" type="button" aria-label="Close">✕</button>
 </div>
 
-<script src="version.js?v=20261206-214352"></script>
-<script src="js/dpad-gemuboy.js?v=20261206-214352"></script>
-<script src="js/touch.js?v=20261206-214352"></script>
-<script src="js/sha256.js?v=20261206-214352"></script>
-<script src="js/zippack.js?v=20261206-214352"></script>
-<script src="js/netpack.js?v=20261206-214352"></script>
-<script src="c1web.js?v=20261206-214352"></script>
-<script async src="c1.js?v=20261206-214352"></script>
+<script src="version.js?v=20261206-230833"></script>
+<script src="js/dpad-gemuboy.js?v=20261206-230833"></script>
+<script src="js/touch.js?v=20261206-230833"></script>
+<script src="js/sha256.js?v=20261206-230833"></script>
+<script src="js/zippack.js?v=20261206-230833"></script>
+<script src="js/netpack.js?v=20261206-230833"></script>
+<script src="c1web.js?v=20261206-230833"></script>
+<script async src="c1.js?v=20261206-230833"></script>
 </body>
 </html>
