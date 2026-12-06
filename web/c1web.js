@@ -719,7 +719,7 @@
     $('card-net').hidden = !netPack || (hasTitle && samePack);
     var isUpdate = hasTitle && !!(manifest && manifest.packSha);
     $('net-title').textContent = isUpdate ? 'Update the game' : 'Download the game';
-    $('net-play').textContent = isUpdate ? 'Download the update' : 'Download and play';
+    $('net-play-label').textContent = isUpdate ? 'Download the update' : 'Download and play';
     $('step-net').hidden = hasTitle;
     $('step-disc').textContent = netPack ? '2' : '1';
     $('step-zip').textContent = netPack ? '3' : '2';
@@ -1479,6 +1479,7 @@
       return c.toDataURL('image/png');
     };
     document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = make(64, 1); l.setAttribute('sizes', '64x64'); });
+    $('menu-logo').src = make(128, 0.8);
     /* read by iPhone and iPad when the page is added to the home screen */
     document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(function (l) { l.href = make(180, 0.82); });
     tabIconSet = true;
@@ -1705,16 +1706,24 @@
     applyVolume();
     applyRender();
     $('opt-touch').value = prefs.touch;
-    $('opt-fullscreen').textContent = isFullscreen() ? 'Exit fullscreen' : 'Fullscreen';
+    $('opt-fullscreen-label').textContent = isFullscreen() ? 'Exit fullscreen' : 'Fullscreen';
+    $('quit-confirm').hidden = true;
+    segRefresh();
     $('menu').hidden = false;
   }
-  function closeMenu() { $('menu').hidden = true; }
+  function closeMenu() { $('menu').hidden = true; $('quit-confirm').hidden = true; }
 
   function wireGameUi() {
     C1Touch.init($('touch-layer'), onTouchState);
 
     $('menu-btn').addEventListener('click', function () { if ($('menu').hidden) { openMenu(); } else { closeMenu(); } this.blur(); });
     $('opt-close').addEventListener('click', closeMenu);
+    $('menu-close').addEventListener('click', closeMenu);
+    $('opt-quit').addEventListener('click', function () { $('quit-confirm').hidden = false; $('quit-cancel').focus(); });
+    $('quit-cancel').addEventListener('click', function () { $('quit-confirm').hidden = true; });
+    /* the engine runs once per page: going back to the launcher reloads it
+       (the memory card is already kept in this browser) */
+    $('quit-ok').addEventListener('click', function () { persist().then(function () { location.reload(); }, function () { location.reload(); }); });
     $('opt-fullscreen').addEventListener('click', function () { toggleFullscreen(); closeMenu(); });
     $('opt-volume').addEventListener('input', function () {
       prefs.volume = +this.value;
@@ -1780,6 +1789,63 @@
     document.addEventListener('fullscreenchange', settle);
     document.addEventListener('webkitfullscreenchange', settle);
   }
+
+  /* ---- segmented choices (launcher-bardock template) ------------------
+     A <select data-seg> is shown as a row of buttons; the select stays the
+     source of truth, so code that sets .value only has to call segRefresh. */
+  var segs = [];
+  function segBuild(sel) {
+    var row = document.createElement('div');
+    row.className = 'seg';
+    row.setAttribute('role', 'radiogroup');
+    if (sel.getAttribute('aria-label')) { row.setAttribute('aria-label', sel.getAttribute('aria-label')); }
+    Array.prototype.forEach.call(sel.options, function (opt) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.textContent = opt.dataset.short || opt.textContent;
+      b.title = opt.textContent;
+      b.addEventListener('click', function () {
+        if (sel.value === opt.value) { return; }
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        segRefresh();
+      });
+      row.appendChild(b);
+    });
+    row.addEventListener('keydown', function (e) {
+      var step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!step) { return; }
+      e.preventDefault();
+      var i = Math.min(sel.options.length - 1, Math.max(0, sel.selectedIndex + step));
+      row.children[i].click();
+      row.children[i].focus();
+    });
+    sel.classList.add('seg-source');
+    sel.parentNode.insertBefore(row, sel.nextSibling);
+    segs.push({ sel: sel, row: row });
+  }
+  function segRefresh() {
+    segs.forEach(function (s) {
+      Array.prototype.forEach.call(s.row.children, function (b, i) {
+        var on = i === s.sel.selectedIndex;
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+    });
+  }
+  document.querySelectorAll('select[data-seg]').forEach(segBuild);
+  segRefresh();
+
+  /* keyboard and gamepads dialog */
+  $('launcher-keys').addEventListener('click', function () {
+    var d = $('keyboard-dialog');
+    if (d.showModal) { d.showModal(); } else { d.setAttribute('open', ''); }
+  });
+  $('keyboard-close').addEventListener('click', function () {
+    var d = $('keyboard-dialog');
+    if (d.close) { d.close(); } else { d.removeAttribute('open'); }
+  });
 
   /* ---- start -------------------------------------------------------- */
 

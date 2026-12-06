@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 304" width="240" height="304">
+  <!-- A plain wooden crate, drawn for the launcher (original art). -->
+  <g transform="translate(20 84)">
+    <rect width="200" height="200" rx="8" fill="#7a4317"/>
+    <rect x="8" y="8" width="184" height="184" rx="5" fill="#c9792c"/>
+    <g fill="#b0651f">
+      <rect x="8" y="50" width="184" height="6"/><rect x="8" y="98" width="184" height="6"/><rect x="8" y="146" width="184" height="6"/>
+    </g>
+    <path d="M22 22 L178 178 M178 22 L22 178" stroke="#7a4317" stroke-width="24" stroke-linecap="square"/>
+    <path d="M22 22 L178 178 M178 22 L22 178" stroke="#e39a46" stroke-width="12" stroke-linecap="square"/>
+    <rect x="8" y="8" width="184" height="184" rx="5" fill="none" stroke="#5c300f" stroke-width="16"/>
+    <rect x="8" y="8" width="184" height="184" rx="5" fill="none" stroke="#e9a85a" stroke-width="4"/>
+    <g fill="#3b1f0a"><circle cx="18" cy="18" r="5"/><circle cx="182" cy="18" r="5"/><circle cx="18" cy="182" r="5"/><circle cx="182" cy="182" r="5"/></g>
+  </g>
+</svg>

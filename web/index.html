@@ -1,9 +1,18 @@
 <!doctype html>
+<!--
+  Launcher of the c1 web port, laid out after the launcher-bardock template
+  (https://github.com/gabom88/launcher-gamepad): credit pill, artwork with idle
+  movement, title, Play with a loading bar, secondary buttons and chips on the
+  left; game options, game data and install help on the right; a pause menu
+  with tiles and an arcade-style confirmation while playing.
+  The ids are the ones c1web.js wires up.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#14110f">
+<meta name="theme-color" content="#140f0b">
+<meta name="description" content="Crash Bandicoot web port by Bardock: the classic, in your browser and offline. Bring your own copy of the game.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,168 +24,211 @@
 <link rel="stylesheet" href="c1web.css?v=__C1_BUILD__">
 </head>
 <body>
-<main id="setup">
-  <header class="hero">
-    <img id="hero-art" src="img/hero.jpg?v=__C1_BUILD__" alt="Crash Bandicoot, rendered by the game" width="1200" height="480">
-    <h1>Crash Bandicoot <span>web port</span></h1>
-    <p class="byline">by Bardock</p>
-    <p class="lead">The classic in your browser. An unofficial fan port: bring your own copy of the game.</p>
-  </header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-load" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4.5l3 2"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 4.8 6.4l-.9 3.1a2.3 2.3 0 0 1-4 .8L15 16H9l-1.9 2.3a2.3 2.3 0 0 1-4-.8l-.9-3.1A5 5 0 0 1 7 8z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.8" cy="13.4" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 3.5 2 3.5H5"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/><path d="M12.8 8.8 10.5 12.4h3l-2.3 3.4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.25 1.75v12.5M5 4h8.75M5 8h5.5M5 12h7.25" stroke-width="1.3"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5"/></symbol>
+    <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M11 6h1.5M11 9h1.5M11 12h1.5"/><rect x="10" y="14.5" width="4" height="3.5" rx="1"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.5-1.5A4.8 4.8 0 0 0 7 18.5z"/><path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><path d="M6 3.5h9l3 3v14H6z"/><path d="M9 3.5v4h6v-4M9 13h6M9 16.5h4"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 4.5a4.5 4.5 0 0 0-4.3 5.8L4 16.5 7.5 20l6.2-6.2a4.5 4.5 0 0 0 5.8-4.3l-2.6 2.6-2.8-.6-.6-2.8z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+    <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7.5" y="8" width="9" height="12" rx="4.5"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M12 12v8M4 13h3.5M16.5 13H20M5 8.5l2.8 1.8M19 8.5l-2.8 1.8M5 18.5l2.8-1.8M19 18.5l-2.8-1.8"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/></symbol>
+  </defs>
+</svg>
 
-  <!-- Shown when the game is installed in this browser -->
-  <section id="ready" class="card ready" hidden>
-    <button id="play" class="primary big">Play ▶</button>
-    <p id="saves-status" class="plain">No saved games yet.</p>
-  </section>
+<main>
+  <section id="setup" class="launcher" aria-label="Crash Bandicoot web port">
+    <div class="launcher-hero">
+      <a class="launcher-credit" href="https://x.com/bardock_dev" target="_blank" rel="noopener noreferrer"><span class="tag">WEB</span> Port by Bardock</a>
+      <header class="cover">
+        <div class="cover-stage">
+          <span class="cover-glow" aria-hidden="true"></span>
+          <div class="cover-players">
+            <img class="cover-art p1" src="img/launcher/crate.svg" width="240" height="304" alt="">
+            <img class="cover-art p2" src="img/launcher/fruit.svg" width="240" height="304" alt="">
+          </div>
+        </div>
+        <h1 class="logo"><span class="logo-main">Crash Bandicoot</span><span class="logo-sub">web port</span></h1>
+        <p class="tagline">The PlayStation classic, right in your browser. An unofficial fan port: bring your own copy of the game.</p>
+      </header>
 
-  <p id="status" role="status">Loading…</p>
-  <div id="progress" hidden><div id="progress-bar"></div></div>
+      <div class="launch-actions">
+        <!-- Play: shown once the game is installed in this browser -->
+        <div id="ready" hidden>
+          <button id="play" class="primary play-btn shine" type="button"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Play</button>
+          <p id="saves-status" class="saves-line">No saved games yet.</p>
+        </div>
+        <!-- Download: the quickest way to install it -->
+        <div id="card-net" hidden>
+          <button id="net-play" class="primary play-btn shine" type="button"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> <span id="net-play-label">Download and play</span></button>
+          <p class="saves-line"><span id="net-title">Download the game</span>: small parts kept in this browser; it carries on if the connection drops. <span id="net-size"></span><span id="step-net" hidden></span></p>
+        </div>
+        <div id="progress" class="loadbar" hidden><span id="progress-bar"></span></div>
+        <p id="status" role="status" aria-live="polite">Loading…</p>
 
-  <!-- Shown when installing the game failed -->
-  <section id="install-error" class="card error" hidden>
-    <h2>The game could not be installed</h2>
-    <p id="install-error-text"></p>
-    <div class="actions">
-      <button id="install-retry" class="primary">Retry</button>
-      <button id="install-reset">Delete everything and download again</button>
-      <button id="install-dismiss" class="quiet">Close</button>
-    </div>
-  </section>
+        <!-- Shown when installing the game failed -->
+        <section id="install-error" class="install-error" hidden>
+          <h2>The game could not be installed</h2>
+          <p id="install-error-text"></p>
+          <div class="actions">
+            <button id="install-retry" class="primary" type="button">Retry</button>
+            <button id="install-reset" type="button">Delete everything and download again</button>
+            <button id="install-dismiss" class="ghost" type="button">Close</button>
+          </div>
+        </section>
 
-  <section class="card source" id="card-net" hidden>
-    <span class="step" id="step-net">1</span>
-    <div class="body">
-      <h2 id="net-title">Download the game</h2>
-      <p>The quickest way: the game is downloaded in small parts and kept in this browser.
-      If the connection drops, it carries on where it stopped. <span id="net-size"></span></p>
-      <button id="net-play" class="primary">Download and play</button>
-    </div>
-  </section>
-
-  <p class="center"><button id="sources-toggle" class="quiet" hidden>Load the game again or from another source</button></p>
-
-  <!-- Ways to install the game -->
-  <div id="sources">
-    <section class="card source">
-      <span class="step" id="step-disc">1</span>
-      <div class="body">
-        <h2>Use your disc image</h2>
-        <p>Choose the <strong>.bin</strong> (or .iso) of your <em>Crash Bandicoot</em> disc,
-        NTSC-U version (SCUS-94900). Only what the game needs is copied.</p>
-        <label class="button" id="pick-disc">Choose disc image
-          <input type="file" id="disc" accept=".bin,.iso,.img" hidden></label>
+        <div class="launch-secondary">
+          <button id="launcher-keys" type="button" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#i-keys"/></svg> Keyboard and gamepads</button>
+          <button id="install-app" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> Install app</button>
+        </div>
       </div>
+      <ul class="feature-chips" aria-label="Features">
+        <li>Works offline</li><li>Touch controller</li><li>Memory card</li><li>USB / Bluetooth gamepads</li><li>Up to 4x resolution</li>
+      </ul>
+    </div>
+
+    <section class="play-settings" aria-label="Game options">
+      <div class="section-heading">
+        <span class="eyebrow">Get ready</span>
+        <h2>Game options</h2>
+      </div>
+      <div class="settings-fields">
+        <div class="setting-field">
+          <label class="switch-row toggle-field"><span><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Skip the logo screens</span><input id="opt-skip-intro" type="checkbox" role="switch"></label>
+          <p class="field-help">Goes straight to the title screen.</p>
+        </div>
+        <div class="setting-field">
+          <label class="switch-row toggle-field"><span><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg> Debug panel</span><input id="opt-debug-start" type="checkbox" role="switch"></label>
+          <p class="field-help">Live engine state and log next to the game (F2).</p>
+        </div>
+        <div class="setting-field wide" id="boot-row" hidden>
+          <label for="boot-level"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg> Start at</label>
+          <select id="boot-level"></select>
+          <p class="field-help">Starts straight in one of the installed levels.</p>
+        </div>
+      </div>
+
+      <div class="mods">
+        <h3 class="mods-title">Game data <span class="mods-sub" id="sources-sub">Everything stays on this device. Nothing is uploaded.</span></h3>
+        <p class="center"><button id="sources-toggle" class="ghost" type="button" hidden>Load the game again or from another source</button></p>
+        <div class="mod-grid" id="sources">
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-disc"/></svg></span>
+            <label>Your disc image <span class="mod-badge" id="step-disc">1</span></label>
+            <p>The <strong>.bin</strong> (or .iso) of your <em>Crash Bandicoot</em> disc, NTSC-U (SCUS-94900). Only what the game needs is copied.</p>
+            <label class="button" id="pick-disc">Choose disc image<input type="file" id="disc" accept=".bin,.iso,.img" hidden></label>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-zip"/></svg></span>
+            <label>A game ZIP <span class="mod-badge" id="step-zip">2</span></label>
+            <p>A smaller file with just the levels, handy for phones. Make it once on a computer with the <a href="c1-pack-tool.zip" download>converter</a>.</p>
+            <label class="button" id="pick-zip">Choose game ZIP<input type="file" id="zip" accept=".zip,application/zip" hidden></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="mods">
+        <h3 class="mods-title">Saved games <span class="mods-sub">A memory card in this browser, 15 slots</span></h3>
+        <div class="mod-item mod-wide">
+          <span class="mod-icon" aria-hidden="true"><svg><use href="#i-card"/></svg></span>
+          <label>Memory card</label>
+          <p>The game saves here. Choose <strong>Load Game</strong> on the title screen to continue.</p>
+          <div class="actions">
+            <button id="saves-export" type="button" hidden>Download backup</button>
+            <label class="button" id="saves-import-label">Restore backup<input type="file" id="saves-import" accept=".dat,application/octet-stream" hidden></label>
+            <button id="saves-delete" class="ghost" type="button" hidden>Delete saved games</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="fold">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-wrench"/></svg> Advanced</summary>
+        <h3>Game files</h3>
+        <div class="actions">
+          <label class="button" id="pick-files">Add .NSF / .NSD files<input type="file" id="files" accept=".nsf,.nsd,.NSF,.NSD" multiple hidden></label>
+          <button id="forget" class="ghost" type="button" hidden>Remove the game from this browser</button>
+          <button id="opt-reset" class="ghost" type="button" hidden>Delete everything and download again</button>
+        </div>
+        <div class="actions" id="export-row" hidden>
+          <select id="export-file" aria-label="Stored game file"></select>
+          <button id="export-save" type="button">Save this file</button>
+        </div>
+        <p class="note" id="export-note" hidden>Saves one of the stored level files to your computer,
+        for example to reproduce a problem in a single level.</p>
+      </details>
     </section>
 
-    <section class="card source">
-      <span class="step" id="step-zip">2</span>
-      <div class="body">
-        <h2>Use a game ZIP</h2>
-        <p>A smaller file with just the levels, handy for phones. Make it once on a computer
-        with the <a href="c1-pack-tool.zip" download>converter</a>.</p>
-        <label class="button" id="pick-zip">Choose game ZIP
-          <input type="file" id="zip" accept=".zip,application/zip" hidden></label>
+    <details class="install-card" id="install-help">
+      <summary>
+        <span class="mod-icon" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>
+        <span><span class="install-name">Install it as an app</span><span class="install-intro">Full screen, without the browser bars, and offline.</span></span>
+      </summary>
+      <div class="install-platforms">
+        <div><h3>iPhone and iPad · Safari</h3><p>Tap <strong>Share</strong> (the square with an arrow) → <strong>Add to Home Screen</strong> → <strong>Add</strong>.
+          Open the game from its icon: Safari deletes the data of pages not visited for 7 days, but not that of home-screen apps.</p></div>
+        <div><h3>Android · Chrome</h3><p>Open <strong>⋮</strong> → <strong>Install app</strong> (or <strong>Add to Home screen</strong>) → <strong>Install</strong>, then open the game from its icon.</p></div>
       </div>
-    </section>
-  </div>
-  <p class="note center">Everything stays on this device. Nothing is uploaded.</p>
+      <p class="install-note">After the first full load you can play without a connection.</p>
+      <p class="install-note" id="install-local-note" hidden>This page is opened over plain http from another device, so the browser
+      can only add a shortcut: it will need this computer to be running. For the full app,
+      open it on the computer itself (localhost) or serve it over https.</p>
+    </details>
 
-  <details class="card fold">
-    <summary>Saved games</summary>
-    <div class="actions">
-      <button id="saves-export" hidden>Download backup</button>
-      <label class="button" id="saves-import-label">Restore backup
-        <input type="file" id="saves-import" accept=".dat,application/octet-stream" hidden></label>
-      <button id="saves-delete" class="quiet" hidden>Delete saved games</button>
-    </div>
-    <p class="note">The game saves to a memory card kept in this browser (15 slots).
-    Choose Load Game on the title screen to continue.</p>
-  </details>
+    <footer class="launcher-footer">
+      <a href="https://x.com/bardock_dev" target="_blank" rel="noopener noreferrer">Bardock · X</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/gabom88/crash1" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <span aria-hidden="true">·</span>
+      <span id="build-info"></span>
+    </footer>
+  </section>
+</main>
 
-  <details class="card fold">
-    <summary>Controls</summary>
+<!-- Keyboard and gamepads -->
+<dialog id="keyboard-dialog" aria-labelledby="keyboard-title">
+  <div class="menu-panel">
+    <div class="menu-heading"><div class="menu-title"><span class="eyebrow">Controls</span><h2 id="keyboard-title">Keyboard and gamepads</h2></div><button id="keyboard-close" class="round-close" type="button" aria-label="Close">×</button></div>
     <div id="keys"></div>
     <div class="actions">
-      <button id="keys-reset" class="quiet">Reset keys</button>
+      <button id="keys-reset" class="ghost" type="button">Reset keys</button>
     </div>
     <p class="note" id="keys-hint">Click a key to change it, then press the new one (Esc cancels).
     Gamepads work too. On phones and tablets an on-screen controller appears;
-    you can move, resize or hide its buttons from the ☰ menu while playing.</p>
-  </details>
-
-  <details class="card fold">
-    <summary>Advanced</summary>
-    <label class="chk"><input type="checkbox" id="opt-skip-intro"> Skip the logo screens at the start</label>
-    <label class="chk"><input type="checkbox" id="opt-debug-start"> Show the debug panel next to the game (F2)</label>
-    <label class="row" id="boot-row" hidden>Start at
-      <select id="boot-level"></select>
-    </label>
-    <h3>Game files</h3>
-    <div class="actions">
-      <label class="button" id="pick-files">Add .NSF / .NSD files
-        <input type="file" id="files" accept=".nsf,.nsd,.NSF,.NSD" multiple hidden></label>
-      <button id="forget" class="quiet" hidden>Remove the game from this browser</button>
-      <button id="opt-reset" class="quiet" hidden>Delete everything and download again</button>
-    </div>
-    <div class="actions" id="export-row" hidden>
-      <select id="export-file" aria-label="Stored game file"></select>
-      <button id="export-save">Save this file</button>
-    </div>
-    <p class="note" id="export-note" hidden>Saves one of the stored level files to your computer,
-    for example to reproduce a problem in a single level.</p>
-  </details>
-
-  <section class="card install" id="install-help">
-    <h2>Install it as an app</h2>
-    <p>Add the game to your home screen: it opens full screen, without the browser bars,
-    and keeps working without a connection once it is installed.</p>
-    <button id="install-app" class="primary" hidden>Install the app</button>
-    <div class="install-cols">
-      <div>
-        <h3>iPhone and iPad</h3>
-        <ol>
-          <li>Open this page in <strong>Safari</strong>.</li>
-          <li>Tap <strong>Share</strong> (the square with an arrow).</li>
-          <li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-          <li>Open the game from its icon. Safari deletes the data of web pages that are not
-          visited for 7 days, but not that of apps on the home screen.</li>
-        </ol>
-      </div>
-      <div>
-        <h3>Android</h3>
-        <ol>
-          <li>Open this page in <strong>Chrome</strong>.</li>
-          <li>Tap the menu <strong>⋮</strong> at the top right.</li>
-          <li>Choose <strong>Install app</strong> (or <strong>Add to Home screen</strong>), then <strong>Install</strong>.</li>
-          <li>Open the game from its icon.</li>
-        </ol>
-      </div>
-    </div>
-    <p class="note" id="install-local-note" hidden>This page is opened over plain http from another device, so the browser
-    can only add a shortcut: it will need this computer to be running. For the full app,
-    open it on the computer itself (localhost) or serve it over https.</p>
-  </section>
-
-  <p class="note center" id="build-info"></p>
-</main>
+    you can move, resize or hide its buttons from the pause menu while playing.</p>
+  </div>
+</dialog>
 
 <!-- A new build is ready (service worker waiting) -->
 <div id="update-bar" hidden>
   <span>A new version is ready.</span>
-  <button id="update-now" class="primary">Update</button>
-  <button id="update-later" class="quiet">Later</button>
+  <button id="update-now" class="primary" type="button">Update</button>
+  <button id="update-later" class="ghost" type="button">Later</button>
 </div>
-
 
 <!-- Hidden diagnostics: 5 taps on the build line, or ?diag in the address -->
 <div id="diag" hidden>
   <div class="report-bar">
     <strong>Diagnostics</strong>
-    <button id="diag-parts">Verify stored parts</button>
-    <button id="diag-tone">Test sound (Web Audio)</button>
-    <button id="diag-audio">Test sound (&lt;audio&gt;)</button>
-    <button id="diag-copy">Copy</button>
-    <button id="diag-close">Close</button>
+    <button id="diag-parts" type="button">Verify stored parts</button>
+    <button id="diag-tone" type="button">Test sound (Web Audio)</button>
+    <button id="diag-audio" type="button">Test sound (&lt;audio&gt;)</button>
+    <button id="diag-copy" type="button">Copy</button>
+    <button id="diag-close" type="button">Close</button>
   </div>
   <pre id="diag-text"></pre>
 </div>
@@ -186,53 +238,90 @@
 <!-- On-screen controller (js/touch.js) -->
 <div id="touch-layer" class="tc-hidden"></div>
 
-<button id="menu-btn" aria-label="Menu" hidden>☰</button>
-<div id="menu" hidden>
-  <label class="col">Volume <span id="opt-volume-value">100%</span>
-    <input type="range" id="opt-volume" min="0" max="500" step="10" value="100"></label>
-  <label>Picture
-    <select id="opt-aspect">
-      <option value="fill">Fill window (wider view)</option>
-      <option value="stretch">Fill window (stretched)</option>
-      <option value="4:3">Original 4:3</option>
-    </select>
-  </label>
-  <label>Resolution
-    <select id="opt-res">
-      <option value="1">1x (PS1)</option>
-      <option value="2">2x</option>
-      <option value="3">3x</option>
-      <option value="4">4x</option>
-      <option value="0">Auto (window)</option>
-    </select>
-  </label>
-  <label>Antialiasing
-    <select id="opt-aa">
-      <option value="1">On</option>
-      <option value="0">Off</option>
-    </select>
-  </label>
-  <label>Touch controls
-    <select id="opt-touch">
-      <option value="auto">Auto</option>
-      <option value="on">Always on</option>
-      <option value="off">Off</option>
-    </select>
-  </label>
-  <button id="opt-edit">Edit touch layout</button>
-  <button id="opt-fullscreen">Fullscreen</button>
-  <button id="opt-debug">Debug panel</button>
-  <button id="opt-log">Show report</button>
-  <button id="opt-close" class="primary">Back to game</button>
+<button id="menu-btn" type="button" aria-label="Pause and options" hidden><svg class="menu-ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+
+<!-- Pause menu -->
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
+  <div class="menu-panel">
+    <div class="menu-heading">
+      <img class="menu-logo" id="menu-logo" src="img/icons/icon-192.png" width="64" height="64" alt="">
+      <div class="menu-title"><span class="eyebrow">Paused</span><h2 id="menu-title">Take a breather</h2></div>
+      <button type="button" id="menu-close" class="round-close" aria-label="Close">×</button>
+    </div>
+    <button type="button" id="opt-close" class="primary shine resume"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Back to the game</button>
+    <div class="menu-columns">
+      <section class="menu-section">
+        <h3>Controls</h3>
+        <div class="tile-grid two">
+          <button type="button" id="opt-edit" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-move"/></svg><span class="tile-label">Edit touch layout</span><small>Move, size, hide</small></button>
+          <button type="button" id="opt-fullscreen" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg><span class="tile-label" id="opt-fullscreen-label">Fullscreen</span><small>Enter or leave</small></button>
+          <button type="button" id="opt-debug" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg><span class="tile-label">Debug panel</span><small>Engine state (F2)</small></button>
+          <button type="button" id="opt-log" class="tile"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg><span class="tile-label">Show report</span><small>Log to copy</small></button>
+        </div>
+        <div class="switch-row seg-row"><span>Touch controls</span>
+          <select id="opt-touch" data-seg>
+            <option value="auto" data-short="Auto">Auto</option>
+            <option value="on" data-short="On">Always on</option>
+            <option value="off" data-short="Off">Off</option>
+          </select>
+        </div>
+      </section>
+      <section class="menu-section">
+        <h3>Picture and sound</h3>
+        <div class="switch-row seg-row volume-row"><span><svg class="ico" aria-hidden="true"><use href="#i-sound"/></svg> Volume <output id="opt-volume-value">100%</output></span>
+          <input type="range" id="opt-volume" min="0" max="500" step="10" value="100" aria-label="Volume"></div>
+        <div class="switch-row seg-row"><span>Picture</span>
+          <select id="opt-aspect" data-seg>
+            <option value="fill" data-short="Fill">Fill window (wider view)</option>
+            <option value="stretch" data-short="Stretch">Fill window (stretched)</option>
+            <option value="4:3" data-short="4:3">Original 4:3</option>
+          </select>
+        </div>
+        <div class="switch-row seg-row"><span>Resolution</span>
+          <select id="opt-res" data-seg>
+            <option value="1" data-short="1x">1x (PS1)</option>
+            <option value="2" data-short="2x">2x</option>
+            <option value="3" data-short="3x">3x</option>
+            <option value="4" data-short="4x">4x</option>
+            <option value="0" data-short="Auto">Auto (window)</option>
+          </select>
+        </div>
+        <div class="switch-row seg-row"><span>Antialiasing</span>
+          <select id="opt-aa" data-seg>
+            <option value="1" data-short="On">On</option>
+            <option value="0" data-short="Off">Off</option>
+          </select>
+        </div>
+      </section>
+    </div>
+    <div class="menu-footer">
+      <div class="footer-actions">
+        <button type="button" id="opt-quit" class="ghost" aria-haspopup="dialog" aria-controls="quit-confirm"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg> Back to the launcher</button>
+      </div>
+      <a class="credit-link" href="https://x.com/bardock_dev" target="_blank" rel="noopener noreferrer">Bardock · X</a>
+    </div>
+    <div id="quit-confirm" class="arcade-confirm" role="alertdialog" aria-modal="true" aria-labelledby="quit-title" aria-describedby="quit-text" hidden>
+      <div class="arcade-card">
+        <div class="arcade-stripe" aria-hidden="true"></div>
+        <p class="arcade-eyebrow">Warning</p>
+        <h3 id="quit-title" class="arcade-title">Leave the island?</h3>
+        <p id="quit-text" class="arcade-text">You go back to the launcher. Progress not saved to the memory card will be lost.</p>
+        <div class="arcade-actions">
+          <button type="button" id="quit-cancel" class="ghost">Cancel</button>
+          <button type="button" id="quit-ok" class="primary">Leave</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Touch layout editor toolbar -->
-<div id="touch-editor" hidden>
+<div id="touch-editor" class="float-panel" hidden>
   <p class="hint">Drag a control to move it. Tap one to select it, then resize or hide it.</p>
   <div class="ed-row" id="ed-selected">
     <span id="ed-name">—</span>
     <label>Size <input type="range" id="ed-size" min="0.06" max="0.6" step="0.01"></label>
-    <button id="ed-hide">Hide</button>
+    <button id="ed-hide" type="button">Hide</button>
   </div>
   <div class="ed-row">
     <label>Opacity <input type="range" id="ed-opacity" min="0.15" max="1" step="0.05"></label>
@@ -243,9 +332,9 @@
     <label class="chk"><input type="checkbox" id="ed-haptics"> Vibration</label>
   </div>
   <div class="ed-row">
-    <button id="ed-showall">Show all</button>
-    <button id="ed-reset">Reset</button>
-    <button id="ed-done" class="primary">Done</button>
+    <button id="ed-showall" type="button">Show all</button>
+    <button id="ed-reset" type="button">Reset</button>
+    <button id="ed-done" class="primary" type="button">Done</button>
   </div>
 </div>
 
@@ -253,9 +342,9 @@
 <aside id="debug" hidden>
   <div class="debug-bar">
     <strong>Debug</strong>
-    <button id="debug-copy">Copy</button>
-    <button id="debug-clear">Clear</button>
-    <button id="debug-close" aria-label="Close">✕</button>
+    <button id="debug-copy" type="button">Copy</button>
+    <button id="debug-clear" type="button">Clear</button>
+    <button id="debug-close" type="button" aria-label="Close">✕</button>
   </div>
   <pre id="debug-stats"></pre>
   <div id="debug-log"></div>
@@ -265,8 +354,8 @@
 <div id="report" hidden>
   <div class="report-bar">
     <strong id="report-title">Log</strong>
-    <button id="report-copy">Copy report</button>
-    <button id="report-close">Close</button>
+    <button id="report-copy" type="button">Copy report</button>
+    <button id="report-close" type="button">Close</button>
   </div>
   <pre id="log"></pre>
 </div>
@@ -274,7 +363,7 @@
 <!-- Shown when the browser blocks the game menu's link from opening by itself -->
 <div id="link-bar" hidden>
   <a id="link-open" target="_blank" rel="noopener"></a>
-  <button id="link-close" aria-label="Close">✕</button>
+  <button id="link-close" type="button" aria-label="Close">✕</button>
 </div>
 
 <script src="version.js?v=__C1_BUILD__"></script>

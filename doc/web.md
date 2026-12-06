@@ -334,3 +334,15 @@ canvas resizing and the layout editor.
 
 **Not yet verified: running the actual game.** That needs the level files,
 which were not available when this was written.
+
+## Launcher layout
+
+The launcher follows the launcher-bardock template
+(https://github.com/gabom88/launcher-gamepad): credit pill, artwork with idle
+movement (original crate and fruit drawings in web/img/launcher/, no game
+characters), the title, Play with its loading bar, Keyboard and gamepads /
+Install app, and feature chips on the left; game options, game data, saved
+games and the install help on the right. While playing, the pill button at the
+top opens the pause menu (tiles, segmented choices, and an arcade-style
+confirmation before going back to the launcher, which reloads the page).
+Only the palette block at the top of c1web.css is the game's own.
