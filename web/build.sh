@@ -132,7 +132,7 @@ mkdir -p "$DIST/img/icons"
 
 mkdir -p "$DIST/img/launcher"
 cp "$ROOT/web/img/launcher/"*.svg "$DIST/img/launcher/"
-cp "$ROOT/web/img/launcher/"*.png "$DIST/img/launcher/" 2>/dev/null || true
+cp "$ROOT/web/img/launcher/"*.png "$ROOT/web/img/launcher/"*.jpg "$DIST/img/launcher/" 2>/dev/null || true
 # App icons: the game's own (tools/pack/make_icons.py, made from your disc and
 # kept out of git), or a plain placeholder.
 if [ -f "$ROOT/web/img/icons/icon-512.png" ]; then
@@ -163,7 +163,7 @@ fi
 # the same ?v= the page uses to request them).
 FILES_JSON="$(cd "$DIST" && {
   echo "./"; echo "index.html"; echo "manifest.webmanifest";
-  for f in c1web.js c1web.css version.js js/*.js c1.js c1.wasm img/*.jpg img/launcher/*.svg img/launcher/*.png; do [ -f "$f" ] && echo "$f?v=$BUILD_ID"; done;
+  for f in c1web.js c1web.css version.js js/*.js c1.js c1.wasm img/*.jpg img/launcher/*.svg img/launcher/*.png img/launcher/*.jpg; do [ -f "$f" ] && echo "$f?v=$BUILD_ID"; done;
   for f in img/icons/*.png; do [ -f "$f" ] && echo "$f"; done;
 } | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
 sed -e "s/__C1_BUILD__/$BUILD_ID/g" -e "s#__C1_FILES__#$FILES_JSON#" "$ROOT/web/sw.js" > "$DIST/sw.js"

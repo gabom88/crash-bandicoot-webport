@@ -442,7 +442,7 @@ body.editing-touch #menu-btn { visibility: hidden; }
 /* ---------- c1 additions to the template ---------- */
 :root { --side: 0px; /* width taken by the debug panel */
   /* game area: own background (original jungle-night tile) and frame */
-  --game-bg: #0d140c; --game-bg-image: url(img/launcher/bg-jungle.svg); --game-bg-size: 160px 160px;
+  --game-bg: #0d140c; --game-bg-image: url(img/launcher/bg-game.jpg); --game-bg-size: cover;
   --frame-w: clamp(4px, 1vmin, 9px); --frame-color: #6b3a14; --frame-edge: #e08a3c;
   --screen-x: 0; --screen-y: 0; --screen-s: 1; }
 a { color: var(--accent-2); }
@@ -537,7 +537,7 @@ body.playing { overflow: hidden; touch-action: none; -webkit-user-select: none; 
 /* the game area's own background: a fixed layer behind everything (the body
    has no height of its own while playing, so it cannot carry it) */
 body.playing::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: var(--game-bg) var(--game-bg-image) repeat 0 0 / var(--game-bg-size); }
+  background: linear-gradient(#0006, #0006), var(--game-bg) var(--game-bg-image) no-repeat center / var(--game-bg-size); }
 
 /* The game area. "Adjust screen" moves it (--screen-x/y, fractions of the
    window) and sizes it (--screen-s); a frame goes round it. */

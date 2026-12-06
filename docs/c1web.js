@@ -699,7 +699,10 @@
       ['2a', 'Fumbling in the Dark'], ['1d', 'Jaws of Darkness'], ['37', 'Castle Machinery'], ['1b', 'Boss: Dr. Nitrus Brio'],
       ['29', 'The Lab'], ['2c', 'The Great Hall'], ['1f', 'Boss: Dr. Neo Cortex']]],
     ['Bonus rounds', [['24', 'Tawna bonus 1'], ['33', 'Tawna bonus 2'], ['25', 'Brio bonus'], ['34', 'Cortex bonus'], ['26', 'Bonus round']]],
-    ['Other', [['38', 'Intro'], ['39', 'Ending'], ['22', 'Stormy Ascent (cut)'], ['2d', 'Level end'], ['2', 'Lava cave (unused)'], ['4', 'Cave (unused)']]]
+    ['Story', [['38', 'Intro'], ['39', 'Ending'], ['2d', 'Level end']]],
+    /* on the disc but not reachable in a normal game */
+    ['Unused and test levels', [['22', 'Stormy Ascent (cut from the map)'], ['4', 'Cave (unused)'],
+      ['2', 'Lava cave (unused)'], ['1', 'Test level']]]
   ];
 
   /* fills the Start at list: title screen first, then a group per island
