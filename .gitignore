@@ -25,7 +25,5 @@ web/data/*.part*
 web/img/icons/
 __pycache__/
 
-# your own launcher pictures (web/img/launcher/player1.png, player2.png)
-web/img/launcher/*.png
 # web/build.sh output is published from docs/ only without game data
 docs/data/
