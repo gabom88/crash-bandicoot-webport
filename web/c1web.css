@@ -734,3 +734,4 @@ body.debug-on { --side: min(340px, 42vw); }
   font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 #mod-hud-box .hud-fruit { color: var(--fire); }
 #mod-hud-box .hud-sep { width: .6rem; }
+.mods > .field-help { margin: .7rem 0 0; font-size: .74rem; line-height: 1.4; color: var(--dim); }
