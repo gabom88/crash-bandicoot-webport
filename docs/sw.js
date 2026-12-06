@@ -10,9 +10,9 @@
 //   into the page's own storage, and caching them would double the space.
 'use strict';
 
-const BUILD = '20261117-070448';
+const BUILD = '20261206-191135';
 const CACHE = 'c1web-' + BUILD;
-const FILES = ["./", "index.html", "manifest.webmanifest", "c1web.js?v=20261117-070448", "c1web.css?v=20261117-070448", "version.js?v=20261117-070448", "js/dpad-gemuboy.js?v=20261117-070448", "js/netpack.js?v=20261117-070448", "js/sha256.js?v=20261117-070448", "js/touch.js?v=20261117-070448", "js/zippack.js?v=20261117-070448", "c1.js?v=20261117-070448", "c1.wasm?v=20261117-070448", "img/hero.jpg?v=20261117-070448", "img/icons/apple-touch-icon.png", "img/icons/icon-192.png", "img/icons/icon-512.png", "img/icons/icon-maskable-512.png"];
+const FILES = ["./", "index.html", "manifest.webmanifest", "c1web.js?v=20261206-191135", "c1web.css?v=20261206-191135", "version.js?v=20261206-191135", "js/dpad-gemuboy.js?v=20261206-191135", "js/netpack.js?v=20261206-191135", "js/sha256.js?v=20261206-191135", "js/touch.js?v=20261206-191135", "js/zippack.js?v=20261206-191135", "c1.js?v=20261206-191135", "c1.wasm?v=20261206-191135", "img/hero.jpg?v=20261206-191135", "img/launcher/crate.svg?v=20261206-191135", "img/launcher/fruit.svg?v=20261206-191135", "img/icons/apple-touch-icon.png", "img/icons/icon-192.png", "img/icons/icon-512.png", "img/icons/icon-maskable-512.png"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) =>

@@ -1,4 +1,54 @@
-# C1 #
+# Crash Bandicoot web port by Bardock #
+
+Play the C1 decompilation of *Crash Bandicoot* in the browser: WebAssembly,
+WebGL, touch controls, gamepads, a virtual memory card, and an installable
+app that works offline.
+
+**Play:** https://gabom88.github.io/crash1/
+
+The page has no game data. Bring your own copy: choose the `.bin` of your
+NTSC-U disc (SCUS-94900), or a game ZIP made with the converter linked on the page.
+Everything stays in your browser.
+
+<p align="center"><img src="doc/img/launcher-desktop.png" width="720" alt="Launcher on a computer"></p>
+<p align="center">
+  <img src="doc/img/launcher-phone.png" width="240" alt="Launcher on a phone">
+  <img src="doc/img/launcher-keys.png" width="480" alt="Keyboard and gamepads">
+</p>
+
+### Default keys ###
+
+| Action | Key |
+| --- | --- |
+| Move | W A S D |
+| Jump (✕) | Space |
+| Spin (□ / ○) | N / M |
+| Start | Enter |
+| Pause menu | Tab |
+| Debug panel | F2 |
+
+Keys can be changed in *Keyboard and gamepads*.
+
+### Build it yourself ###
+
+```bash
+source ~/emsdk/emsdk_env.sh
+bash web/build.sh
+python3 -m http.server 8800 -d build-web/dist
+```
+
+Details: [doc/web.md](doc/web.md). The published page in `docs/` is a
+`DEBUG=0` build without game data.
+
+### Your own launcher pictures ###
+
+Put `player1.png` and `player2.png` (transparent, about 240×304) in
+`web/img/launcher/` and rebuild. They are ignored by git, so they stay on
+your machine; without them the launcher shows its own crate and fruit drawings.
+
+---
+
+## About C1 (the decompilation) ##
 
 This is a decompilation and native PC port of the game *Crash Bandicoot* in C.
 

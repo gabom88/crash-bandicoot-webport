@@ -1167,7 +1167,7 @@
      any key can be bound to any pad button. Bindings are KeyboardEvent.code
      values (physical keys, independent of the keyboard language). */
 
-  var BINDS_KEY = 'c1web.keys.v1';
+  var BINDS_KEY = 'c1web.keys.v2'; /* v2: WASD layout by default */
   var BUTTON_LABELS = [
     ['up', 'D-pad up'], ['down', 'D-pad down'], ['left', 'D-pad left'], ['right', 'D-pad right'],
     ['cross', '✕ Jump'], ['square', '□ Spin'], ['circle', '○ Spin'], ['triangle', '△'],
@@ -1175,12 +1175,12 @@
     ['l1', 'L1'], ['r1', 'R1'], ['l2', 'L2'], ['r2', 'R2']
   ];
   var DEFAULT_BINDS = {
-    up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
-    cross: 'KeyZ', square: 'KeyX', circle: 'KeyC', triangle: 'KeyS',
-    start: 'Enter', select: 'Space',
-    l1: 'KeyA', r1: 'KeyD', l2: 'KeyQ', r2: 'KeyE'
+    up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
+    cross: 'Space', square: 'KeyN', circle: 'KeyM', triangle: 'KeyB',
+    start: 'Enter', select: 'Backspace',
+    l1: 'KeyQ', r1: 'KeyE', l2: 'Digit1', r2: 'Digit3'
   };
-  var RESERVED_CODES = ['Escape', 'F2']; /* cancel a binding / toggle the debug panel */
+  var RESERVED_CODES = ['Escape', 'F2', 'Tab']; /* cancel a binding / debug panel / pause menu */
   var binds = Object.assign({}, DEFAULT_BINDS);
   try { Object.assign(binds, JSON.parse(localStorage.getItem(BINDS_KEY) || '{}')); } catch (_) { /* defaults */ }
   var waitingFor = null; /* pad button whose key is being chosen */
@@ -1260,6 +1260,12 @@
     if (!playing) { return; }
     e.stopImmediatePropagation();
     if (down && e.code === 'F2') { e.preventDefault(); toggleDebug(); return; }
+    /* Tab opens and closes the pause menu */
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      if (down && !e.repeat) { releaseKeyboard(); if ($('menu').hidden) { openMenu(); } else { closeMenu(); } }
+      return;
+    }
     if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) { return; }
     var btn = buttonForCode(e.code);
     if (!btn) { return; }

@@ -24,3 +24,8 @@ web/data/*.part*
 # app icons made from the game data (tools/pack/make_icons.py)
 web/img/icons/
 __pycache__/
+
+# your own launcher pictures (web/img/launcher/player1.png, player2.png)
+web/img/launcher/*.png
+# web/build.sh output is published from docs/ only without game data
+docs/data/
