@@ -196,7 +196,11 @@ void WebAudioReopen() {
   /* SDL's close disconnects the node but leaves its handler, and events
      already queued would still call in with the old address */
   EM_ASM({ var a = Module['SDL2'] && Module['SDL2'].audio; if (a && a.scriptProcessorNode) a.scriptProcessorNode.onaudioprocess = null; });
+  /* keep the AudioContext: SDL would close it and make a new one, which a
+     phone may start suspended or at another rate */
+  EM_ASM({ Module.c1AudioCtx = Module['SDL2'].audioContext; Module['SDL2'].audioContext = undefined; });
   SDL_CloseAudio();
+  EM_ASM({ Module['SDL2'].audioContext = Module.c1AudioCtx; Module.c1AudioCtx = undefined; });
   web_audio_open = 0;
   SwAudioInit();
 }

@@ -20,7 +20,7 @@
    that moment, so the engine resumes exactly where the save was made.
    Returns the ms between the save and now after a load, else 0. */
 EM_JS_DEPS(c1state, "$stackSave,$stackRestore,emscripten_resize_heap,malloc,free");
-EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
+EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top, uint32_t skip, uint32_t skip_size), {
   await new Promise(function(resolve) {
     if (document.hidden) { setTimeout(resolve, 100); return; }
     requestAnimationFrame(function() { resolve(); });
@@ -30,7 +30,9 @@ EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
   Module.c1StateReq = null;
   try {
     if (q.op === 'save') {
-      q.done({ heap: HEAPU8.slice(0, top), data: Asyncify.currData, sp: stackSave(), now: performance.now() });
+      /* the texture cache [skip, skip + skip_size) is left out (rebuilt) */
+      q.done({ parts: [HEAPU8.slice(0, skip), HEAPU8.slice(skip + skip_size, top)], skip: skip, skipSize: skip_size,
+               data: Asyncify.currData, sp: stackSave(), now: performance.now() });
       return 0;
     }
     var s = q.state;
@@ -39,9 +41,12 @@ EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
     var ids = _malloc(4096), n = _WebGLIds(ids, 0);
     var live = HEAP32.slice(ids >> 2, (ids >> 2) + n);
     _free(ids);
-    if (s.heap.length > HEAPU8.length) _emscripten_resize_heap(s.heap.length);
-    HEAPU8.set(s.heap);
-    if (top > s.heap.length) HEAPU8.fill(0, s.heap.length, top);
+    var end = s.skip + s.skipSize + s.parts[1].length;
+    if (s.skip !== skip || s.skipSize !== skip_size) throw new Error('save state layout differs');
+    if (end > HEAPU8.length) _emscripten_resize_heap(end);
+    HEAPU8.set(s.parts[0], 0);
+    HEAPU8.set(s.parts[1], s.skip + s.skipSize);
+    if (top > end) HEAPU8.fill(0, end, top);
     ids = _malloc(4096); HEAP32.set(live, ids >> 2); _WebGLIds(ids, 1); _free(ids);
     HEAP32[(s.data + 8) >> 2] = rewindId;
     Asyncify.currData = s.data;
@@ -697,7 +702,28 @@ void GLDrawOverlay(int brightness) {
   }
 }
 
+/* last picture drawn (loading screens): drawn once, then kept on screen by
+   skipping draws, so a save state taken meanwhile must draw it again */
+static dim2 web_image_dim;
+static uint8_t *web_image_buf = 0;
+static pnt2 web_image_loc;
+static int web_image_has_loc = 0;
+void GLDrawImage(dim2 *dim, uint8_t *buf, pnt2 *loc);
+static void WebRedrawImage() {
+  if (!web_image_buf || ns.draw_skip_counter <= 0) { return; }
+#ifdef C1_GLES2
+  glBindFramebuffer(GL_FRAMEBUFFER, gl_fbo);
+  glViewport(0, 0, gl_fbo_w, gl_fbo_h);
+#endif
+  glClearColor(0, 0, 0, 1);
+  glClear(GL_COLOR_BUFFER_BIT);
+  GLDrawImage(&web_image_dim, web_image_buf, web_image_has_loc ? &web_image_loc : 0);
+}
+
 void GLDrawImage(dim2 *dim, uint8_t *buf, pnt2 *loc) {
+  web_image_dim = *dim; web_image_buf = buf;
+  web_image_has_loc = loc != 0;
+  if (loc) { web_image_loc = *loc; }
   quad q;
   rect2 rect;
   pnt2 _loc;
@@ -1088,12 +1114,15 @@ void GLUpdate() {
      ticks leave room for the jitter and select the same refresh. */
   while (ticks_elapsed - context.draw_stamp < 32) {
     { /* a busy wait would freeze the browser tab */
-      double loaded = WebWaitFrame((uint32_t)(uintptr_t)sbrk(0));
+      uint32_t skip_size;
+      uint8_t *skip = TexturesCacheRegion(&skip_size);
+      double loaded = WebWaitFrame((uint32_t)(uintptr_t)sbrk(0), (uint32_t)(uintptr_t)skip, skip_size);
       if (loaded != 0) { /* a save state was loaded: carry its clock over */
         extern int32_t ticks_base;
         ticks_base += (int32_t)(loaded * (1000000.0 / 963765.0));
         extern void WebAudioReopen();
-        TexturesInvalidate(); /* GL textures live outside the heap */
+        TexturesReset(); /* left out of the state: rebuilt from the pages */
+        WebRedrawImage(); /* a loading picture lives only on the GPU */
         WebAudioReopen(); /* so does the page's audio node */
       }
     }

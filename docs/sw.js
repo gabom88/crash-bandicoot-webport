@@ -10,9 +10,9 @@
 //   into the page's own storage, and caching them would double the space.
 'use strict';
 
-const BUILD = '20261207-024027';
+const BUILD = '20261207-050349';
 const CACHE = 'c1web-' + BUILD;
-const FILES = ["./", "index.html", "manifest.webmanifest", "c1web.js?v=20261207-024027", "c1web.css?v=20261207-024027", "version.js?v=20261207-024027", "js/dpad-gemuboy.js?v=20261207-024027", "js/netpack.js?v=20261207-024027", "js/sha256.js?v=20261207-024027", "js/touch.js?v=20261207-024027", "js/zippack.js?v=20261207-024027", "c1.js?v=20261207-024027", "c1.wasm?v=20261207-024027", "img/hero.jpg?v=20261207-024027", "img/launcher/bg-jungle.svg?v=20261207-024027", "img/launcher/crate.svg?v=20261207-024027", "img/launcher/fruit.svg?v=20261207-024027", "img/launcher/player1.png?v=20261207-024027", "img/launcher/player2.png?v=20261207-024027", "img/launcher/bg-game.jpg?v=20261207-024027", "img/icons/apple-touch-icon.png", "img/icons/icon-192.png", "img/icons/icon-512.png", "img/icons/icon-maskable-512.png"];
+const FILES = ["./", "index.html", "manifest.webmanifest", "c1web.js?v=20261207-050349", "c1web.css?v=20261207-050349", "version.js?v=20261207-050349", "js/dpad-gemuboy.js?v=20261207-050349", "js/netpack.js?v=20261207-050349", "js/sha256.js?v=20261207-050349", "js/touch.js?v=20261207-050349", "js/zippack.js?v=20261207-050349", "c1.js?v=20261207-050349", "c1.wasm?v=20261207-050349", "img/hero.jpg?v=20261207-050349", "img/launcher/bg-jungle.svg?v=20261207-050349", "img/launcher/crate.svg?v=20261207-050349", "img/launcher/fruit.svg?v=20261207-050349", "img/launcher/player1.png?v=20261207-050349", "img/launcher/player2.png?v=20261207-050349", "img/launcher/bg-game.jpg?v=20261207-050349", "img/icons/apple-touch-icon.png", "img/icons/icon-192.png", "img/icons/icon-512.png", "img/icons/icon-maskable-512.png"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) =>

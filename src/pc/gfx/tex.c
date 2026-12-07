@@ -111,6 +111,24 @@ void TexturesKill() {
   }
 }
 
+/* The texture cache is most of the heap (converted pixels and lookup
+   tables) and can be rebuilt from the texture pages, so save states leave
+   it out: [start, end) of the region, and the reset after a load. The atlas
+   GL ids in it stay those of the running context. */
+uint8_t *TexturesCacheRegion(uint32_t *size) {
+  *size = (uint32_t)((uint8_t*)&cache.create - (uint8_t*)&cache.eids);
+  return (uint8_t*)&cache.eids;
+}
+void TexturesReset() {
+  int i;
+  memset(cache.table, 0, sizeof(cache.table));
+  memset(cache.eids, 0, sizeof(cache.eids));
+  for (i=0;i<TEX_TPAGE_COUNT*6;i++) {
+    cache.atlases[i].invalid = 0;
+    cache.atlases[i].tpage_id = -1;
+  }
+}
+
 /* GL texture ids of the atlases, read (set=0) or written (set=1): they
    belong to the running GL context, not to a loaded save state */
 int TexturesGLIds(int32_t *buf, int set) {

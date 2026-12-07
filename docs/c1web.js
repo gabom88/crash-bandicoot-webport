@@ -2077,8 +2077,9 @@
   function stateDelete() { return stateTx('readwrite', function (st) { return st.delete(STATE_KEY); }); }
 
   function gz(bytes, dir) {
-    if (typeof CompressionStream === 'undefined') { return Promise.resolve(dir ? new Blob([bytes]) : bytes); }
-    var stream = new Blob([bytes]).stream().pipeThrough(dir ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+    var blob = bytes instanceof Blob ? bytes : new Blob([bytes]);
+    if (typeof CompressionStream === 'undefined') { return dir ? Promise.resolve(blob) : blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+    var stream = blob.stream().pipeThrough(dir ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
     var r = new Response(stream);
     return dir ? r.blob() : r.arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
@@ -2104,9 +2105,10 @@
     var t0 = performance.now();
     return engineRequest('save').then(function (snap) {
       var compressed = typeof CompressionStream !== 'undefined';
-      return gz(snap.heap, true).then(function (blob) {
+      return gz(new Blob(snap.parts), true).then(function (blob) {
         return statePut({
-          build: BUILD.id, time: Date.now(), size: snap.heap.length, gz: compressed,
+          build: BUILD.id, time: Date.now(), size: snap.parts[0].length + snap.parts[1].length, gz: compressed,
+          len0: snap.parts[0].length, skip: snap.skip, skipSize: snap.skipSize,
           data: snap.data, sp: snap.sp, now: snap.now, heap: blob
         });
       });
@@ -2125,7 +2127,10 @@
   function readState(rec) {
     var blob = rec.heap;
     var bytes = rec.gz ? gz(blob, false) : (blob instanceof Blob ? blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }) : Promise.resolve(blob));
-    return bytes.then(function (heap) { return { heap: heap, data: rec.data, sp: rec.sp, now: rec.now }; });
+    return bytes.then(function (heap) {
+      return { parts: [heap.subarray(0, rec.len0), heap.subarray(rec.len0)], skip: rec.skip, skipSize: rec.skipSize,
+               data: rec.data, sp: rec.sp, now: rec.now };
+    });
   }
 
   function loadState(rec) {
