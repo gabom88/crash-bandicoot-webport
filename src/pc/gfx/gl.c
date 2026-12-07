@@ -19,7 +19,7 @@
    copies a saved heap back, with the asyncify buffer and stack pointer of
    that moment, so the engine resumes exactly where the save was made.
    Returns the ms between the save and now after a load, else 0. */
-EM_JS_DEPS(c1state, "$stackSave,$stackRestore,emscripten_resize_heap");
+EM_JS_DEPS(c1state, "$stackSave,$stackRestore,emscripten_resize_heap,malloc,free");
 EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
   await new Promise(function(resolve) {
     if (document.hidden) { setTimeout(resolve, 100); return; }
@@ -34,9 +34,13 @@ EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
       return 0;
     }
     var s = q.state;
+    var ids = _malloc(4096), n = _WebGLIds(ids, 0);
+    var live = HEAP32.slice(ids >> 2, (ids >> 2) + n);
+    _free(ids);
     if (s.heap.length > HEAPU8.length) _emscripten_resize_heap(s.heap.length);
     HEAPU8.set(s.heap);
     if (top > s.heap.length) HEAPU8.fill(0, s.heap.length, top);
+    ids = _malloc(4096); HEAP32.set(live, ids >> 2); _WebGLIds(ids, 1); _free(ids);
     Asyncify.currData = s.data;
     stackRestore(s.sp);
     q.done(true);
@@ -436,6 +440,22 @@ EMSCRIPTEN_KEEPALIVE void WebSetCredit(uint8_t *rgba, int w, int h) {
 }
 
 static void GLDrawQuad(quad *q, int r, int g, int b, int a);
+extern int image_texid;
+
+/* Every GL object id the engine keeps in the heap. A save state load brings
+   the ids of the session that saved it, which may not match the objects of
+   this GL context (they are made in a different order, e.g. the offscreen
+   target is made lazily): the page reads them before a load and writes them
+   back after it (WebWaitFrame). */
+EMSCRIPTEN_KEEPALIVE int WebGLIds(int32_t *buf, int set) {
+  int32_t *v[] = { (int32_t*)&gl_prog, (int32_t*)&gl_vbo, &gl_u_scale, &gl_u_offset, &gl_u_tex, &gl_u_texscale,
+    (int32_t*)&gl_fbo, (int32_t*)&gl_fbo_tex, &gl_fbo_w, &gl_fbo_h, (int32_t*)&gl_present_prog,
+    &gl_present_u_spread, &web_credit_tex, &image_texid, &gl_max_size };
+  int i, n = sizeof(v)/sizeof(v[0]);
+  for (i=0;i<n;i++) { if (set) { *v[i] = buf[i]; } else { buf[i] = *v[i]; } }
+  if (set) { web_credit_dirty = 1; }
+  return n + TexturesGLIds(buf + n, set);
+}
 
 static void WebDrawCredit() {
   quad q;

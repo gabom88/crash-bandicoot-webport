@@ -14,6 +14,7 @@ extern void TexturesInit(tex_create_callback_t create,
 extern void TexturesKill();
 extern void TexturesUpdate();
 extern void TexturesInvalidate();
+extern int TexturesGLIds(int32_t *buf, int set);
 extern int TextureId();
 extern int TextureLoad(texinfo *texinfo, fvec(*uvs)[4]);
 extern int TextureCopyRegion(uint32_t tpag, texinfo2 *src, texinfo2 *dst, int copy_clut);

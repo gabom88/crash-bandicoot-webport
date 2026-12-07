@@ -111,6 +111,16 @@ void TexturesKill() {
   }
 }
 
+/* GL texture ids of the atlases, read (set=0) or written (set=1): they
+   belong to the running GL context, not to a loaded save state */
+int TexturesGLIds(int32_t *buf, int set) {
+  int i;
+  for (i=0;i<TEX_TPAGE_COUNT*6;i++) {
+    if (set) { cache.atlases[i].texid = buf[i]; } else { buf[i] = cache.atlases[i].texid; }
+  }
+  return TEX_TPAGE_COUNT*6;
+}
+
 /* marks every atlas for upload again (after a save state load) */
 void TexturesInvalidate() {
   int i;
