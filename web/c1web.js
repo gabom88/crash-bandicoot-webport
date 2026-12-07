@@ -2084,6 +2084,35 @@
     return dir ? r.blob() : r.arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
 
+  /* Compressing a state takes about a second of work: on the page's thread
+     it stalled the game and its sound in long bursts, so it runs in a worker
+     (the parts are moved to it, not copied). */
+  var gzWorker = null, gzSeq = 0, gzWaiting = {};
+  function gzOffThread(parts) {
+    if (typeof Worker === 'undefined' || typeof CompressionStream === 'undefined') { return gz(new Blob(parts), true); }
+    try {
+      if (!gzWorker) {
+        var src = "onmessage = function (e) {" +
+          "  new Response(new Blob(e.data.parts).stream().pipeThrough(new CompressionStream('gzip'))).blob()" +
+          "    .then(function (b) { postMessage({ id: e.data.id, blob: b }); }, function (err) { postMessage({ id: e.data.id, error: String(err) }); });" +
+          "};";
+        gzWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        gzWorker.onmessage = function (e) {
+          var w = gzWaiting[e.data.id];
+          delete gzWaiting[e.data.id];
+          if (w) { if (e.data.error) { w.reject(new Error(e.data.error)); } else { w.resolve(e.data.blob); } }
+        };
+      }
+      var id = ++gzSeq;
+      return new Promise(function (resolve, reject) {
+        gzWaiting[id] = { resolve: resolve, reject: reject };
+        gzWorker.postMessage({ id: id, parts: parts }, parts.map(function (p) { return p.buffer; }));
+      });
+    } catch (_) {
+      return gz(new Blob(parts), true);
+    }
+  }
+
   function engineRequest(op, state) {
     return new Promise(function (resolve, reject) {
       Module.c1StateReq = { op: op, state: state, done: resolve, fail: reject };
@@ -2105,10 +2134,12 @@
     var t0 = performance.now();
     return engineRequest('save').then(function (snap) {
       var compressed = typeof CompressionStream !== 'undefined';
-      return gz(new Blob(snap.parts), true).then(function (blob) {
+      /* lengths first: the parts are moved to the compression worker */
+      var len0 = snap.parts[0].length, size = len0 + snap.parts[1].length;
+      return gzOffThread(snap.parts).then(function (blob) {
         return statePut({
-          build: BUILD.id, time: Date.now(), size: snap.parts[0].length + snap.parts[1].length, gz: compressed,
-          len0: snap.parts[0].length, skip: snap.skip, skipSize: snap.skipSize,
+          build: BUILD.id, time: Date.now(), size: size, gz: compressed,
+          len0: len0, skip: snap.skip, skipSize: snap.skipSize,
           data: snap.data, sp: snap.sp, now: snap.now, heap: blob
         });
       });
