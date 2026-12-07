@@ -34,6 +34,8 @@ EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
       return 0;
     }
     var s = q.state;
+    /* id of the export the rewind re-enters: it is numbered per session */
+    var rewindId = HEAP32[(Asyncify.currData + 8) >> 2];
     var ids = _malloc(4096), n = _WebGLIds(ids, 0);
     var live = HEAP32.slice(ids >> 2, (ids >> 2) + n);
     _free(ids);
@@ -41,6 +43,7 @@ EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
     HEAPU8.set(s.heap);
     if (top > s.heap.length) HEAPU8.fill(0, s.heap.length, top);
     ids = _malloc(4096); HEAP32.set(live, ids >> 2); _WebGLIds(ids, 1); _free(ids);
+    HEAP32[(s.data + 8) >> 2] = rewindId;
     Asyncify.currData = s.data;
     stackRestore(s.sp);
     q.done(true);
@@ -1089,7 +1092,9 @@ void GLUpdate() {
       if (loaded != 0) { /* a save state was loaded: carry its clock over */
         extern int32_t ticks_base;
         ticks_base += (int32_t)(loaded * (1000000.0 / 963765.0));
+        extern void WebAudioReopen();
         TexturesInvalidate(); /* GL textures live outside the heap */
+        WebAudioReopen(); /* so does the page's audio node */
       }
     }
     ticks_elapsed = GetTicksElapsed();

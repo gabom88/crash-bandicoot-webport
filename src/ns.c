@@ -229,6 +229,7 @@ uint8_t *NSFileReadRange(char *filename, int start, int end, size_t *size) {
   if (end == 0 || (end != -1 && start >= end)) { return 0; }
   if (size == 0) { size = &tmp; }
   file = fopen(filename, "r");
+  if (!file) { return (uint8_t*)ERROR_MALLOC_FAILED; }
   fseek(file, 0, SEEK_END);
   end = end == -1 ? ftell(file) : end;
   *size = end - start;
@@ -239,6 +240,7 @@ uint8_t *NSFileReadRange(char *filename, int start, int end, size_t *size) {
   }
   fseek(file, start, SEEK_SET);
   fread(data, 1, *size, file);
+  fclose(file); /* not in the original port: every read left the file open */
   return data;
 }
 

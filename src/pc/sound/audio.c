@@ -186,6 +186,22 @@ void SwAudioInit() {
   SDL_PauseAudio(0);  
 }
 
+#ifdef __EMSCRIPTEN__
+/* After a save state load (gl.c): the page's audio callback still carries
+   the address of the device of this session, while the heap now holds the
+   device of the session that saved. Close that device (the page's audio
+   node goes with it) and open a new one, so both agree again. */
+void WebAudioReopen() {
+  if (!web_audio_open) { return; }
+  /* SDL's close disconnects the node but leaves its handler, and events
+     already queued would still call in with the old address */
+  EM_ASM({ var a = Module['SDL2'] && Module['SDL2'].audio; if (a && a.scriptProcessorNode) a.scriptProcessorNode.onaudioprocess = null; });
+  SDL_CloseAudio();
+  web_audio_open = 0;
+  SwAudioInit();
+}
+#endif
+
 void SwAudioKill() {
   int i;
 
