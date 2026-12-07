@@ -377,3 +377,13 @@ is moved on (`ticks_base`) and every texture atlas is uploaded again.
   menu has Save state, Load state and an Autosave switch (every 10 s).
 - When a save state exists, Play asks whether to continue. New game starts
   with autosave off, so the save state is not overwritten.
+
+## Widescreen
+
+With *Picture: Fill window (wider view)* a canvas wider than 4:3 shows more
+of the scene at the sides. The game only draws the polygons of a list
+precomputed for each camera position, and that list covers the original
+4:3 view, so the extra width would show holes. `SwTransformWorldsWide`
+(`src/pc/gfx/soft.c`) adds the other polygons of the zone's worlds that
+reach into the extra width, each at its own depth (sky worlds behind
+everything); the 4:3 middle is left to the list.

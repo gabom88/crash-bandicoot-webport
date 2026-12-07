@@ -679,6 +679,139 @@ static inline wgeo_vertex *SwWorldVertex(vert_id vert_id) {
   return vert;
 }
 
+
+#ifdef __EMSCRIPTEN__
+/*
+ * Widescreen (web port). The game draws the polygons of a precomputed list
+ * for each camera position: the ones visible in the original 4:3 view. A
+ * wider view shows past its sides, where that list has nothing, so the
+ * level looks cut off. This adds the other polygons of the zone's worlds
+ * that reach into the extra width at the sides, each at its own depth.
+ */
+extern rect2 screen;
+static uint8_t sw_listed[8][4096/8];
+
+static void SwTransformWorldsWide(
+  poly_id_list *poly_id_list,
+  void *ot,
+  int32_t far,
+  int anim_counter,
+  void **prims_tail,
+  sw_transform_struct *params,
+  sw_shader_t pre_shader,
+  sw_shader_t post_shader) {
+  zone_header *header;
+  zone_world *world;
+  wgeo_polygon *poly;
+  wgeo_vertex *verts, *vert, *poly_verts[3];
+  wgeo_texinfo *texinfos, *wgeo_info;
+  texinfo info;
+  vert_id vert_id;
+  vec u_verts[3], r_verts[3];
+  rgb8 colors[3];
+  fvec uvs[4];
+  poly3i *prim;
+  int32_t z_sum, x, y, minx, maxx, miny, maxy, half, cx, cy;
+  int texid, z_idx, ok, inside;
+  int i, ii, world_idx, poly_idx, poly_count, info_idx, world_count;
+
+  half = screen.w / 2;
+  if (half <= 256 || !cur_zone) { return; }
+  header = (zone_header*)cur_zone->items[0];
+  world_count = header->world_count;
+  if (world_count > 8) { world_count = 8; }
+  memset(sw_listed, 0, sizeof(sw_listed));
+  for (i=0;i<poly_id_list->len;i++) {
+    world_idx = poly_id_list->ids[i].world_idx;
+    poly_idx = poly_id_list->ids[i].poly_idx;
+    if (world_idx < 8 && poly_idx < 4096)
+      sw_listed[world_idx][poly_idx>>3] |= 1 << (poly_idx & 7);
+  }
+  cx = params->screen.x;
+  cy = params->screen.y;
+  for (world_idx=0;world_idx<world_count;world_idx++) {
+    world = &params->worlds[world_idx];
+    if (!world->header) { continue; }
+    verts = world->vertices;
+    texinfos = world->texinfos;
+    poly_count = world->header->poly_count;
+    if (poly_count > 4096) { poly_count = 4096; }
+    for (poly_idx=0;poly_idx<poly_count;poly_idx++) {
+      if (sw_listed[world_idx][poly_idx>>3] & (1 << (poly_idx & 7))) { continue; }
+      poly = &world->polygons[poly_idx];
+      poly_verts[0] = &verts[poly->a_idx];
+      poly_verts[1] = &verts[poly->b_idx];
+      poly_verts[2] = &verts[poly->c_idx];
+      ok = 1;
+      minx = miny = 0x7FFFFFFF; maxx = maxy = -0x7FFFFFFF;
+      for (ii=0;ii<3 && ok;ii++) {
+        vert = poly_verts[ii];
+        u_verts[ii].x = (int16_t)(vert->x*8);
+        u_verts[ii].y = (int16_t)(vert->y*8);
+        u_verts[ii].z = (int16_t)((vert->z8+(vert->z2<<8)+(vert->z3<<10))*8);
+        colors[ii].r = vert->r;
+        colors[ii].g = vert->g;
+        colors[ii].b = vert->b;
+        if (pre_shader) {
+          vert_id.world_idx = world_idx;
+          vert_id.poly_idx = poly_idx;
+          vert_id.vert_idx = ii;
+          pre_shader(vert_id, &u_verts[ii], &colors[ii], params);
+        }
+        /* behind or too near the camera, or far off screen: skip */
+        if (!SwRotTransPers(&u_verts[ii], &r_verts[ii], &world->trans, &params->m_rot,
+          &params->screen, params->screen_proj)) { ok = 0; break; }
+        if (r_verts[ii].z < 64) { ok = 0; break; }
+        if (post_shader) {
+          vert_id.world_idx = world_idx;
+          vert_id.poly_idx = poly_idx;
+          vert_id.vert_idx = ii;
+          post_shader(vert_id, &r_verts[ii], &colors[ii], params);
+        }
+        x = r_verts[ii].x - cx; y = r_verts[ii].y - cy;
+        if (x < minx) { minx = x; } if (x > maxx) { maxx = x; }
+        if (y < miny) { miny = y; } if (y > maxy) { maxy = y; }
+      }
+      if (!ok) { continue; }
+      /* only what reaches into the extra width; the 4:3 middle is the
+         list's (anything else there is hidden behind it) */
+      inside = minx >= -256 && maxx <= 256;
+      if (inside || maxx < -half || minx > half || maxy < -120 || miny > 120) { continue; }
+      info_idx = poly->tinf_idx;
+      wgeo_info = (wgeo_texinfo*)(&((uint32_t*)texinfos)[info_idx]);
+      info.colinfo = wgeo_info->colinfo;
+      if (info.type == 1) {
+        if (poly->anim_mask) {
+          info_idx = anim_counter >> poly->anim_period;
+          info_idx = (poly->anim_phase+info_idx) & ((poly->anim_mask<<1)|1);
+          info.rgninfo = wgeo_info->rgninfos[info_idx];
+        }
+        else
+          info.rgninfo = wgeo_info->rgninfo;
+        info.tpage = world->header->tpags[poly->tpag_idx];
+        texid = TextureLoad(&info, &uvs);
+      }
+      else { texid = -1; }
+      prim = (poly3i*)*prims_tail;
+      for (ii=0;ii<3;ii++) {
+        prim->verts[ii] = r_verts[ii];
+        prim->colors[ii] = Rgb8ToA32(colors[ii]);
+        prim->uvs[ii] = uvs[ii];
+      }
+      prim->texid = texid;
+      prim->flags = info.semi_trans;
+      z_sum = prim->verts[0].z+prim->verts[1].z+prim->verts[2].z;
+      z_idx = limit(far - (z_sum/32), 0, 0x7FF);
+      if (world->header->is_backdrop) { z_idx = 0; } /* sky: behind everything */
+      prim->next = ((poly3i**)ot)[z_idx];
+      prim->type = 1;
+      ((poly3i**)ot)[z_idx] = prim;
+      *prims_tail += sizeof(poly3i);
+    }
+  }
+}
+#endif
+
 static void SwTransformAndShadeWorlds(
   poly_id_list *poly_id_list,
   void *ot,
@@ -784,6 +917,10 @@ static void SwTransformAndShadeWorlds(
     ((poly3i**)ot)[z_idx] = prim;
     *prims_tail += sizeof(poly3i);
   }
+#ifdef __EMSCRIPTEN__
+  SwTransformWorldsWide(poly_id_list, ot, far, anim_counter, prims_tail,
+    params, pre_shader, post_shader);
+#endif
 }
 
 static void SwFogShader(vert_id vert_id, vec *vert, rgb8 *color, sw_transform_struct *params) {
