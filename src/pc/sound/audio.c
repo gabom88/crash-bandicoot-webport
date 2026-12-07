@@ -201,8 +201,23 @@ void WebAudioReopen() {
   EM_ASM({ Module.c1AudioCtx = Module['SDL2'].audioContext; Module['SDL2'].audioContext = undefined; });
   SDL_CloseAudio();
   EM_ASM({ Module['SDL2'].audioContext = Module.c1AudioCtx; Module.c1AudioCtx = undefined; });
-  web_audio_open = 0;
-  SwAudioInit();
+  /* open the device again only: SwAudioInit would also silence every
+     voice, the music among them */
+  {
+    SDL_AudioSpec spec;
+    memset(&spec, 0, sizeof(spec));
+    spec.freq = 44100;
+    spec.callback = (SDL_AudioCallback)AudioCallback;
+    spec.format = AUDIO_S16;
+    spec.samples = 2048;
+    spec.channels = 2;
+    if (SDL_OpenAudio(&spec, 0) < 0) {
+      printf("Error reopening audio: %s\n", SDL_GetError());
+      web_audio_open = 0;
+      return;
+    }
+    SDL_PauseAudio(0);
+  }
 }
 #endif
 

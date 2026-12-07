@@ -16,6 +16,7 @@ void SwSepPause(int san, int seq_num) {}
 void SwSepReplay(int san, int seq_num) {}
 void SwSepSetCrescendo(int san, int seq_num, uint32_t vol, int ticks) {}
 void SwSepSetDecrescendo(int san, int seq_num, uint32_t vol, int ticks) {}
+void WebMidiRestart() {}
 
 void SwMidiProcess(int ch, float amp[2], float freq, int len, int16_t *data) {
   memset(data, 0, len*2*sizeof(int16_t));
@@ -42,6 +43,7 @@ typedef struct {
   uint32_t fade_len;
   float fade_vol[2];
   float fade_rate;
+  int playing; /* web: started by SwSepPlay/Replay, see WebMidiRestart */
 } midi_context_t;
 
 static const midi_context_t def_context = {
@@ -322,6 +324,7 @@ void SwSepPlay(int san, int seq_num, int mode, int loops) {
   fluid_player_set_loop(player, mode==1?-1:loops);
   fluid_player_seek(player, 0);
   fluid_player_play(player);
+  context->playing = 1;
 }
 
 void SwSepStop(int san, int seq_num) {
@@ -332,6 +335,7 @@ void SwSepStop(int san, int seq_num) {
   player = context->player;
   fluid_player_stop(player);
   fluid_player_seek(player, 0);
+  context->playing = 0;
 }
 
 void SwSepPause(int san, int seq_num) {
@@ -341,6 +345,7 @@ void SwSepPause(int san, int seq_num) {
   context = &midi_contexts[seq_num];
   player = context->player;
   fluid_player_stop(player);
+  context->playing = 0;
 }
 
 void SwSepReplay(int san, int seq_num) {
@@ -350,6 +355,23 @@ void SwSepReplay(int san, int seq_num) {
   context = &midi_contexts[seq_num];
   player = context->player;
   fluid_player_play(player);
+  context->playing = 1;
+}
+
+/* After a save state load: the players keep the clock of the moment of the
+   save and fall silent, so the music that was playing starts over. */
+void WebMidiRestart() {
+  midi_context_t *context;
+  int i;
+
+  for (i=0;i<2;i++) {
+    context = &midi_contexts[i];
+    if (!context->player || !context->playing) { continue; }
+    fluid_synth_all_sounds_off(context->synth, -1);
+    fluid_player_stop(context->player);
+    fluid_player_seek(context->player, 0);
+    fluid_player_play(context->player);
+  }
 }
 
 void SwSepSetCrescendo(int san, int seq_num, uint32_t vol, int ticks) {

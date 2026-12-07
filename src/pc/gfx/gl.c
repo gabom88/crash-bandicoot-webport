@@ -1124,6 +1124,7 @@ void GLUpdate() {
         TexturesReset(); /* left out of the state: rebuilt from the pages */
         WebRedrawImage(); /* a loading picture lives only on the GPU */
         WebAudioReopen(); /* so does the page's audio node */
+        { extern void WebMidiRestart(); WebMidiRestart(); } /* music starts over */
       }
     }
     ticks_elapsed = GetTicksElapsed();
