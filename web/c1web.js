@@ -1384,7 +1384,7 @@
   /* ---- preferences ---------------------------------------------------- */
 
   var PREFS_KEY = 'c1web.prefs.v1';
-  var prefs = { touch: 'auto', debug: false, volume: 100, aspect: 'fill', res: 0, aa: 1, skipIntro: true };
+  var prefs = { touch: 'auto', debug: false, volume: 100, aspect: 'fill', res: 0, aa: 1, enh: 31, skipIntro: true };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (_) { /* defaults */ }
   function savePrefs() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) { /* ignore */ }
@@ -1772,6 +1772,11 @@
     $('opt-res').value = String(res);
     $('opt-aa').value = String(aa);
     try { Module._WebSetRender(res, aa); } catch (_) { /* engine not ready */ }
+    /* picture enhancements (src/pc/gfx/enh.h): one bit per switch */
+    var enh = (+prefs.enh) & 31;
+    if (isNaN(+prefs.enh)) enh = 31;
+    [1, 2, 4, 8, 16].forEach(function (bit) { $('opt-enh-' + bit).checked = !!(enh & bit); });
+    try { Module._WebSetEnhance(enh); } catch (_) { /* engine not ready */ }
   }
 
   function openMenu() {
@@ -1813,6 +1818,13 @@
     });
     $('opt-res').addEventListener('change', function () { prefs.res = +this.value; savePrefs(); applyRender(); });
     $('opt-aa').addEventListener('change', function () { prefs.aa = +this.value; savePrefs(); applyRender(); });
+    [1, 2, 4, 8, 16].forEach(function (bit) {
+      $('opt-enh-' + bit).addEventListener('change', function () {
+        var enh = isNaN(+prefs.enh) ? 31 : (+prefs.enh) & 31;
+        prefs.enh = this.checked ? (enh | bit) : (enh & ~bit);
+        savePrefs(); applyRender();
+      });
+    });
     $('opt-edit').addEventListener('click', openTouchEditor);
     $('opt-debug').addEventListener('click', function () { closeMenu(); toggleDebug(); });
     $('opt-state-save').addEventListener('click', function () { closeMenu(); saveState(false); });

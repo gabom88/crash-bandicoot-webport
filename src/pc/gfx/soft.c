@@ -1,6 +1,7 @@
 /*
  * software gfx transformations
  */
+#include "pc/gfx/enh.h"
 #include "soft.h"
 #include "pcgfx.h"
 #include "tex.h"
@@ -116,6 +117,14 @@ int SwRotTransPers(vec *in, vec *out, vec *trans, mat16 *m_rot, vec2 *offs, uint
   s_vert.y = (int32_t)limit(sy, -0x400, 0x3FF);
   s_vert.z = r_vert.z;
   *out=s_vert;
+#ifdef __EMSCRIPTEN__
+  /* the exact projection, for the picture enhancements (enh.c) */
+  if (res && enh_flags)
+    EnhRecord(s_vert.x, s_vert.y, s_vert.z, &in->x, &trans->x,
+      ((int64_t)offs->x<<16)+((int64_t)r_vert.x*quotient),
+      ((int64_t)offs->y<<16)+((int64_t)r_vert.y*quotient),
+      (float)(((double)proj*65536.0)/(double)quotient));
+#endif
   return res;
 }
 
@@ -386,6 +395,7 @@ void SwTransformSvtx(
       u_vert.y=((frame->y-128)+vert->y)*4;
       u_vert.z=((frame->z-128)+vert->z)*4;
 #ifdef CFLAGS_GFX_SW_PERSP
+      EnhKeySeq(i*3+ii);
       res = SwRotTransPers(&u_vert, &r_verts[ii], &params->trans, &params->m_rot,
         &params->screen, params->screen_proj);
 #else
@@ -508,6 +518,7 @@ void SwTransformCvtx(
       u_vert.y=((frame->y-128)+vert->y)*4;
       u_vert.z=((frame->z-128)+vert->z)*4;
 #ifdef CFLAGS_GFX_SW_PERSP
+      EnhKeySeq(i*3+ii);
       res = SwRotTransPers(&u_vert, &r_verts[ii], &params->trans, &params->m_rot,
         &params->screen, params->screen_proj);
 #else
@@ -1060,7 +1071,9 @@ void SwTransformWorlds(
   int anim_phase,
   void **prims_tail,
   sw_transform_struct *params) {
+  EnhKeyMode(ENH_KEY_WORLD, 0);
   SwTransformAndShadeWorlds(poly_id_list,ot,proj,anim_phase,prims_tail,params,0,0);
+  EnhKeyMode(ENH_KEY_NONE, 0);
 }
 
 void SwTransformWorldsFog(
@@ -1070,7 +1083,9 @@ void SwTransformWorldsFog(
   int anim_phase,
   void **prims_tail,
   sw_transform_struct *params) {
+  EnhKeyMode(ENH_KEY_WORLD, 0);
   SwTransformAndShadeWorlds(poly_id_list,ot,proj,anim_phase,prims_tail,params,0,SwFogShader);
+  EnhKeyMode(ENH_KEY_NONE, 0);
 }
 
 void SwTransformWorldsRipple(
@@ -1080,7 +1095,9 @@ void SwTransformWorldsRipple(
   int anim_phase,
   void **prims_tail,
   sw_transform_struct *params) {
+  EnhKeyMode(ENH_KEY_WORLD, 0);
   SwTransformAndShadeWorlds(poly_id_list,ot,proj,anim_phase,prims_tail,params,SwRippleShader,0);
+  EnhKeyMode(ENH_KEY_NONE, 0);
 }
 
 void SwTransformWorldsLightning(
@@ -1090,7 +1107,9 @@ void SwTransformWorldsLightning(
   int anim_phase,
   void **prims_tail,
   sw_transform_struct *params) {
+  EnhKeyMode(ENH_KEY_WORLD, 0);
   SwTransformAndShadeWorlds(poly_id_list,ot,proj,anim_phase,prims_tail,params,0,SwLightningShader);
+  EnhKeyMode(ENH_KEY_NONE, 0);
 }
 
 void SwTransformWorldsDark(
@@ -1100,7 +1119,9 @@ void SwTransformWorldsDark(
   int anim_phase,
   void **prims_tail,
   sw_transform_struct *params) {
+  EnhKeyMode(ENH_KEY_WORLD, 0);
   SwTransformAndShadeWorlds(poly_id_list,ot,proj,anim_phase,prims_tail,params,0,SwDarkShader);
+  EnhKeyMode(ENH_KEY_NONE, 0);
 }
 
 void SwTransformWorldsDark2(
@@ -1110,7 +1131,9 @@ void SwTransformWorldsDark2(
   int anim_phase,
   void **prims_tail,
   sw_transform_struct *params) {
+  EnhKeyMode(ENH_KEY_WORLD, 0);
   SwTransformAndShadeWorlds(poly_id_list,ot,proj,anim_phase,prims_tail,params,0,SwDark2Shader);
+  EnhKeyMode(ENH_KEY_NONE, 0);
 }
 
 #ifdef CFLAGS_DRAW_EXTENSIONS

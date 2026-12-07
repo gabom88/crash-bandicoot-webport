@@ -387,3 +387,26 @@ precomputed for each camera position, and that list covers the original
 (`src/pc/gfx/soft.c`) adds the other polygons of the zone's worlds that
 reach into the extra width, each at its own depth (sky worlds behind
 everything); the 4:3 middle is left to the list.
+
+## Picture enhancements
+
+Switches in the menu (Picture and sound), all on by default; `src/pc/gfx/enh.c`
+and `src/pc/gfx/gl.c`.
+
+- Perspective-correct textures: every projected vertex keeps its depth, and
+  the triangles are drawn with it, so textures no longer warp.
+- Steady vertices: vertices are drawn at their exact projected position
+  instead of whole pixels, so the models no longer wobble.
+- Smooth textures: the four nearest texels are blended, kept inside the
+  texture region of the triangle; transparent texels do not count and
+  cut-out shapes keep the transparency of the nearest texel.
+- Bloom and color grading: glow around bright areas, a little more contrast
+  and saturation, darker corners.
+- Smooth motion: the game runs at 30 frames per second; on the display
+  refreshes in between, the coming frame is drawn with its vertices moved
+  from where they were in the last frame to where they are now. World
+  vertices are matched by their coordinates, object vertices by object and
+  model order; anything unmatched, or that jumps, is drawn as it is.
+
+The game only hands the renderer rounded 2D vertices: `SwRotTransPers`
+reports the exact projection to `enh.c`, which keys it by the rounded result.

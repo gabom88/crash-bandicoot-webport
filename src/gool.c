@@ -1,3 +1,4 @@
+#include "pc/gfx/enh.h"
 #include "gool.h"
 #include "globals.h"
 #include "math.h"
@@ -1222,7 +1223,7 @@ int GoolObjectUpdate(gool_object *obj, int flag) {
     }
   }
   if (display)
-    GoolObjectTransform(obj);
+    { EnhKeyMode(ENH_KEY_OBJECT, obj); GoolObjectTransform(obj); EnhKeyMode(ENH_KEY_NONE, 0); }
   cur_obj = 0;
   return SUCCESS;
 }

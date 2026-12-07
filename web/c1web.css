@@ -537,7 +537,7 @@ body.playing { overflow: hidden; touch-action: none; -webkit-user-select: none; 
 /* the game area's own background: a fixed layer behind everything (the body
    has no height of its own while playing, so it cannot carry it) */
 body.playing::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(#0006, #0006), var(--game-bg) var(--game-bg-image) no-repeat center / var(--game-bg-size); }
+  background: linear-gradient(rgb(0 0 0 / .75), rgb(0 0 0 / .75)), var(--game-bg) var(--game-bg-image) no-repeat center / var(--game-bg-size); }
 
 /* The game area. "Adjust screen" moves it (--screen-x/y, fractions of the
    window) and sizes it (--screen-s); a frame goes round it. */

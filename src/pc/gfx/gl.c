@@ -56,6 +56,8 @@ EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top, uint32_t skip, uint32_t skip_si
   } catch (e) { q.fail(e); return 0; }
 });
 
+EM_JS(int, document_hidden, (), { return document.hidden ? 1 : 0; });
+
 /* Values shown by the page's debug panel (see WebDebugInfo below). */
 static int32_t web_debug[24];
 int web_max_bounds = 0, web_max_results = 0;
@@ -76,6 +78,7 @@ static double web_resume_time = 0;
 #include "audio.h"
 #include "pc/gfx/tex.h"
 #include "pc/time.h"
+#include "pc/gfx/enh.h"
 
 #ifdef CFLAGS_GUI
 #include "ext/gui.h"
@@ -91,6 +94,12 @@ static double web_resume_time = 0;
 #define glBlendEquation(...)
 #endif
 
+#ifdef __EMSCRIPTEN__
+/* sizes of the textures, for the smoothing filter (texture ids are small) */
+#define GL_TEX_DIMS 8192
+static uint16_t gl_tex_dims[GL_TEX_DIMS][2];
+#endif
+
 int GLCreateTexture(dim2 dim, uint8_t *buf) {
   GLuint texid;
 
@@ -104,6 +113,9 @@ int GLCreateTexture(dim2 dim, uint8_t *buf) {
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, dim.w, dim.h, 0,
     GL_RGBA, GL_UNSIGNED_BYTE, buf);
   glBindTexture(GL_TEXTURE_2D, 0);
+#ifdef __EMSCRIPTEN__
+  if (texid < GL_TEX_DIMS) { gl_tex_dims[texid][0] = dim.w; gl_tex_dims[texid][1] = dim.h; }
+#endif
   return (int)texid;
 }
 
@@ -124,6 +136,8 @@ typedef struct {
   float x, y;
   float r, g, b, a;
   float u, v;
+  float w;          /* depth, for perspective-correct texturing */
+  float box[4];     /* texture region of the triangle (smoothing filter) */
 } gl_vertex;
 
 #define GL_BATCH_MAX 3072 /* vertices per draw call */
@@ -132,35 +146,71 @@ static const char *vs_src =
   "attribute vec2 a_pos;\n"
   "attribute vec4 a_color;\n"
   "attribute vec2 a_uv;\n"
+  "attribute float a_w;\n"
+  "attribute vec4 a_box;\n"
   "uniform vec2 u_scale;\n"
   "uniform vec2 u_offset;\n"
   "varying vec4 v_color;\n"
   "varying vec2 v_uv;\n"
+  "varying vec4 v_box;\n"
   "void main() {\n"
   "  v_color = a_color;\n"
   "  v_uv = a_uv;\n"
-  "  gl_Position = vec4((a_pos - u_offset) * u_scale, 0.0, 1.0);\n"
+  "  v_box = a_box;\n"
+  /* a vertex at depth w: the GPU divides by w again, interpolating the
+     texture coordinates with perspective instead of linearly */
+  "  gl_Position = vec4((a_pos - u_offset) * u_scale * a_w, 0.0, a_w);\n"
   "}\n";
 
 /* u_texscale: 0 = untextured, otherwise the texture is modulated by the
-   vertex color and its rgb is scaled by this factor (GL_RGB_SCALE equivalent) */
+   vertex color and its rgb is scaled by this factor (GL_RGB_SCALE equivalent).
+   u_filter: smooth the texture. The colors of the four nearest texels are
+   blended (texels that are transparent do not count), kept inside the
+   region of the texture that the triangle uses so that the neighbours in
+   the texture page do not bleed in; the transparency is the nearest
+   texel's, so cut-out shapes stay exactly as they were. */
 static const char *fs_src =
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+  "precision highp float;\n"
+  "#else\n"
   "precision mediump float;\n"
+  "#endif\n"
   "uniform sampler2D u_tex;\n"
   "uniform float u_texscale;\n"
+  "uniform float u_filter;\n"
+  "uniform vec2 u_texsize;\n"
   "varying vec4 v_color;\n"
   "varying vec2 v_uv;\n"
+  "varying vec4 v_box;\n"
+  "vec4 tx(vec2 p) { return texture2D(u_tex, p / u_texsize); }\n"
   "void main() {\n"
   "  vec4 c = v_color;\n"
   "  if (u_texscale > 0.0) {\n"
   "    vec4 t = texture2D(u_tex, v_uv);\n"
+  "    if (u_filter > 0.0) {\n"
+  "      vec2 p = v_uv * u_texsize - 0.5;\n"
+  "      vec2 lo = v_box.xy * u_texsize + 0.5;\n"
+  "      vec2 hi = max(lo, v_box.zw * u_texsize + 0.5);\n"
+  "      vec2 f = fract(p);\n"
+  "      vec2 b0 = clamp(floor(p) + 0.5, lo, hi);\n"
+  "      vec2 b1 = clamp(floor(p) + 1.5, lo, hi);\n"
+  "      vec4 t00 = tx(b0), t10 = tx(vec2(b1.x, b0.y));\n"
+  "      vec4 t01 = tx(vec2(b0.x, b1.y)), t11 = tx(b1);\n"
+  "      float w00 = (1.0-f.x)*(1.0-f.y)*step(0.002, t00.a);\n"
+  "      float w10 = f.x*(1.0-f.y)*step(0.002, t10.a);\n"
+  "      float w01 = (1.0-f.x)*f.y*step(0.002, t01.a);\n"
+  "      float w11 = f.x*f.y*step(0.002, t11.a);\n"
+  "      float ws = w00 + w10 + w01 + w11;\n"
+  "      if (ws > 0.0 && t.a > 0.0)\n"
+  "        t.rgb = (t00.rgb*w00 + t10.rgb*w10 + t01.rgb*w01 + t11.rgb*w11) / ws;\n"
+  "    }\n"
   "    c = vec4(min(t.rgb * c.rgb * u_texscale, 1.0), t.a * c.a);\n"
   "  }\n"
   "  gl_FragColor = c;\n"
   "}\n";
 
 static GLuint gl_prog = 0, gl_vbo = 0;
-static GLint gl_u_scale, gl_u_offset, gl_u_tex, gl_u_texscale;
+static GLint gl_u_scale, gl_u_offset, gl_u_tex, gl_u_texscale, gl_u_filter, gl_u_texsize;
 static gl_vertex gl_batch[GL_BATCH_MAX];
 static int gl_batch_count = 0;
 
@@ -193,6 +243,8 @@ static void GLInitProgram() {
   glBindAttribLocation(gl_prog, 0, "a_pos");
   glBindAttribLocation(gl_prog, 1, "a_color");
   glBindAttribLocation(gl_prog, 2, "a_uv");
+  glBindAttribLocation(gl_prog, 3, "a_w");
+  glBindAttribLocation(gl_prog, 4, "a_box");
   glLinkProgram(gl_prog);
   glGetProgramiv(gl_prog, GL_LINK_STATUS, &ok);
   if (!ok) {
@@ -204,6 +256,10 @@ static void GLInitProgram() {
   gl_u_offset = glGetUniformLocation(gl_prog, "u_offset");
   gl_u_tex = glGetUniformLocation(gl_prog, "u_tex");
   gl_u_texscale = glGetUniformLocation(gl_prog, "u_texscale");
+  gl_u_filter = glGetUniformLocation(gl_prog, "u_filter");
+  gl_u_texsize = glGetUniformLocation(gl_prog, "u_texsize");
+  glUniform1f(gl_u_filter, 0.0f);
+  glUniform2f(gl_u_texsize, 256.0f, 128.0f);
   glUniform1i(gl_u_tex, 0);
   glUniform1f(gl_u_texscale, 0.0f);
   glGenBuffers(1, &gl_vbo);
@@ -212,6 +268,10 @@ static void GLInitProgram() {
   glEnableVertexAttribArray(0);
   glEnableVertexAttribArray(1);
   glEnableVertexAttribArray(2);
+  glEnableVertexAttribArray(3);
+  glEnableVertexAttribArray(4);
+  glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, w));
+  glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, box));
   glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, x));
   glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, r));
   glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, u));
@@ -232,6 +292,8 @@ static inline void GLBatchVertex(float x, float y,
   vert->x = x; vert->y = y;
   vert->r = r; vert->g = g; vert->b = b; vert->a = a;
   vert->u = u; vert->v = v;
+  vert->w = 1.0f;
+  vert->box[0] = vert->box[1] = vert->box[2] = vert->box[3] = 0.0f;
 }
 
 /*
@@ -247,6 +309,10 @@ static inline void GLBatchVertex(float x, float y,
  * canvas now until GLPresent.
  */
 static GLuint gl_fbo = 0, gl_fbo_tex = 0;
+/* second target, for the frames interpolated between two game frames: the
+   first one keeps the background of the coming frame meanwhile */
+static GLuint gl_mid_fbo = 0, gl_mid_tex = 0;
+static int gl_mid_w = 0, gl_mid_h = 0;
 static int gl_fbo_w = 0, gl_fbo_h = 0;
 static float gl_scale[2] = { 1, 1 }, gl_offset[2] = { 0, 0 };
 
@@ -269,54 +335,179 @@ static int web_res = 0;
 static int web_aa = 1;
 static int gl_max_size = 0;
 
+EMSCRIPTEN_KEEPALIVE void WebSetEnhance(int flags) {
+  enh_flags = flags;
+}
+
 EMSCRIPTEN_KEEPALIVE void WebSetRender(int res_percent, int antialiasing) {
   web_res = res_percent;
   web_aa = antialiasing;
 }
 
 /* program that copies the offscreen target to the canvas, averaging four
-   samples spread over the area that one canvas pixel covers in the target */
+   samples spread over the area that one canvas pixel covers in the target.
+   With u_fx it also adds the bloom (glow around bright areas) and a light
+   color grade: a little more contrast and saturation and darker corners. */
 static const char *present_fs_src =
   "precision mediump float;\n"
   "uniform sampler2D u_tex;\n"
+  "uniform sampler2D u_bloom;\n"
   "uniform vec2 u_spread;\n"
+  "uniform float u_fx;\n"
   "varying vec2 v_uv;\n"
   "void main() {\n"
   "  vec4 c = texture2D(u_tex, v_uv + vec2(-u_spread.x, -u_spread.y))\n"
   "         + texture2D(u_tex, v_uv + vec2( u_spread.x, -u_spread.y))\n"
   "         + texture2D(u_tex, v_uv + vec2(-u_spread.x,  u_spread.y))\n"
   "         + texture2D(u_tex, v_uv + vec2( u_spread.x,  u_spread.y));\n"
-  "  gl_FragColor = vec4(c.rgb * 0.25, 1.0);\n"
+  "  vec3 col = c.rgb * 0.25;\n"
+  "  if (u_fx > 0.0) {\n"
+  "    col += texture2D(u_bloom, v_uv).rgb * 0.45;\n"
+  "    float l = dot(col, vec3(0.299, 0.587, 0.114));\n"
+  "    col = mix(vec3(l), col, 1.12);\n"
+  "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);\n"
+  "    vec2 d = v_uv - 0.5;\n"
+  "    col *= 1.0 - 0.28 * dot(d, d);\n"
+  "  }\n"
+  "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n"
   "}\n";
 
-static GLuint gl_present_prog = 0;
-static GLint gl_present_u_spread;
+/* bloom, step 1: the bright parts of the picture, at a quarter of its size */
+static const char *bright_fs_src =
+  "precision mediump float;\n"
+  "uniform sampler2D u_tex;\n"
+  "uniform vec2 u_spread;\n"
+  "varying vec2 v_uv;\n"
+  "void main() {\n"
+  "  vec3 c = (texture2D(u_tex, v_uv + vec2(-u_spread.x, -u_spread.y)).rgb\n"
+  "          + texture2D(u_tex, v_uv + vec2( u_spread.x, -u_spread.y)).rgb\n"
+  "          + texture2D(u_tex, v_uv + vec2(-u_spread.x,  u_spread.y)).rgb\n"
+  "          + texture2D(u_tex, v_uv + vec2( u_spread.x,  u_spread.y)).rgb) * 0.25;\n"
+  "  float l = max(c.r, max(c.g, c.b));\n"
+  "  gl_FragColor = vec4(c * smoothstep(0.6, 1.0, l), 1.0);\n"
+  "}\n";
 
-static void GLInitPresentProgram() {
-  GLuint vs, fs;
+/* bloom, step 2: blurred in one direction (run twice, across and down) */
+static const char *blur_fs_src =
+  "precision mediump float;\n"
+  "uniform sampler2D u_tex;\n"
+  "uniform vec2 u_spread;\n"
+  "varying vec2 v_uv;\n"
+  "void main() {\n"
+  "  vec3 c = texture2D(u_tex, v_uv).rgb * 0.227;\n"
+  "  c += (texture2D(u_tex, v_uv + u_spread * 1.385).rgb\n"
+  "      + texture2D(u_tex, v_uv - u_spread * 1.385).rgb) * 0.316;\n"
+  "  c += (texture2D(u_tex, v_uv + u_spread * 3.231).rgb\n"
+  "      + texture2D(u_tex, v_uv - u_spread * 3.231).rgb) * 0.070;\n"
+  "  gl_FragColor = vec4(c, 1.0);\n"
+  "}\n";
+
+static GLuint gl_present_prog = 0, gl_bright_prog = 0, gl_blur_prog = 0;
+static GLint gl_present_u_spread, gl_present_u_fx, gl_bright_u_spread, gl_blur_u_spread;
+static GLuint gl_bloom_fbo[2] = { 0, 0 }, gl_bloom_tex[2] = { 0, 0 };
+static int gl_bloom_w = 0, gl_bloom_h = 0;
+
+static GLuint GLMakeProgram(const char *fs_text, const char *name) {
+  GLuint vs, fs, prog;
   GLint ok;
   char log[512];
 
   vs = GLCompileShader(GL_VERTEX_SHADER, vs_src);
-  fs = GLCompileShader(GL_FRAGMENT_SHADER, present_fs_src);
-  gl_present_prog = glCreateProgram();
-  glAttachShader(gl_present_prog, vs);
-  glAttachShader(gl_present_prog, fs);
-  glBindAttribLocation(gl_present_prog, 0, "a_pos");
-  glBindAttribLocation(gl_present_prog, 1, "a_color");
-  glBindAttribLocation(gl_present_prog, 2, "a_uv");
-  glLinkProgram(gl_present_prog);
-  glGetProgramiv(gl_present_prog, GL_LINK_STATUS, &ok);
+  fs = GLCompileShader(GL_FRAGMENT_SHADER, fs_text);
+  prog = glCreateProgram();
+  glAttachShader(prog, vs);
+  glAttachShader(prog, fs);
+  glBindAttribLocation(prog, 0, "a_pos");
+  glBindAttribLocation(prog, 1, "a_color");
+  glBindAttribLocation(prog, 2, "a_uv");
+  glBindAttribLocation(prog, 3, "a_w");
+  glBindAttribLocation(prog, 4, "a_box");
+  glLinkProgram(prog);
+  glGetProgramiv(prog, GL_LINK_STATUS, &ok);
   if (!ok) {
-    glGetProgramInfoLog(gl_present_prog, sizeof(log), 0, log);
-    printf("Error linking present program: %s\n", log);
+    glGetProgramInfoLog(prog, sizeof(log), 0, log);
+    printf("Error linking %s program: %s\n", name, log);
   }
-  glUseProgram(gl_present_prog);
-  glUniform1i(glGetUniformLocation(gl_present_prog, "u_tex"), 0);
-  glUniform2f(glGetUniformLocation(gl_present_prog, "u_scale"), 1, 1);
-  glUniform2f(glGetUniformLocation(gl_present_prog, "u_offset"), 0, 0);
+  glUseProgram(prog);
+  glUniform1i(glGetUniformLocation(prog, "u_tex"), 0);
+  glUniform2f(glGetUniformLocation(prog, "u_scale"), 1, 1);
+  glUniform2f(glGetUniformLocation(prog, "u_offset"), 0, 0);
+  return prog;
+}
+
+static void GLInitPresentProgram() {
+  gl_present_prog = GLMakeProgram(present_fs_src, "present");
+  glUniform1i(glGetUniformLocation(gl_present_prog, "u_bloom"), 1);
   gl_present_u_spread = glGetUniformLocation(gl_present_prog, "u_spread");
+  gl_present_u_fx = glGetUniformLocation(gl_present_prog, "u_fx");
+  gl_bright_prog = GLMakeProgram(bright_fs_src, "bloom");
+  gl_bright_u_spread = glGetUniformLocation(gl_bright_prog, "u_spread");
+  gl_blur_prog = GLMakeProgram(blur_fs_src, "blur");
+  gl_blur_u_spread = glGetUniformLocation(gl_blur_prog, "u_spread");
   glUseProgram(gl_prog);
+}
+
+/* a full screen quad for the copy programs */
+static void GLFullQuad() {
+  GLBatchVertex(-1, -1, 1, 1, 1, 1, 0, 0);
+  GLBatchVertex( 1, -1, 1, 1, 1, 1, 1, 0);
+  GLBatchVertex( 1,  1, 1, 1, 1, 1, 1, 1);
+  GLBatchVertex(-1, -1, 1, 1, 1, 1, 0, 0);
+  GLBatchVertex( 1,  1, 1, 1, 1, 1, 1, 1);
+  GLBatchVertex(-1,  1, 1, 1, 1, 1, 0, 1);
+  GLBatchFlush(GL_TRIANGLES);
+}
+
+static void GLMakeTarget(GLuint *fbo, GLuint *tex, int w, int h, GLenum filter) {
+  if (!*fbo) {
+    glGenFramebuffers(1, fbo);
+    glGenTextures(1, tex);
+  }
+  glBindTexture(GL_TEXTURE_2D, *tex);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *tex, 0);
+}
+
+/* the bloom of the picture in texture tex (w x h) into gl_bloom_tex[0] */
+static void GLBloom(GLuint tex, int w, int h) {
+  int bw, bh;
+
+  bw = w/4; bh = h/4;
+  if (bw > 480) { bh = (bh*480)/bw; bw = 480; }
+  if (bw < 8) { bw = 8; }
+  if (bh < 8) { bh = 8; }
+  if (bw != gl_bloom_w || bh != gl_bloom_h) {
+    GLMakeTarget(&gl_bloom_fbo[0], &gl_bloom_tex[0], bw, bh, GL_LINEAR);
+    GLMakeTarget(&gl_bloom_fbo[1], &gl_bloom_tex[1], bw, bh, GL_LINEAR);
+    gl_bloom_w = bw; gl_bloom_h = bh;
+  }
+  glViewport(0, 0, bw, bh);
+  glActiveTexture(GL_TEXTURE0);
+  /* bright parts, shrunk */
+  glBindFramebuffer(GL_FRAMEBUFFER, gl_bloom_fbo[0]);
+  glUseProgram(gl_bright_prog);
+  glBindTexture(GL_TEXTURE_2D, tex);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glUniform2f(gl_bright_u_spread, 1.0f/w, 1.0f/h);
+  GLFullQuad();
+  /* blurred across, then down */
+  glUseProgram(gl_blur_prog);
+  glBindFramebuffer(GL_FRAMEBUFFER, gl_bloom_fbo[1]);
+  glBindTexture(GL_TEXTURE_2D, gl_bloom_tex[0]);
+  glUniform2f(gl_blur_u_spread, 1.0f/bw, 0);
+  GLFullQuad();
+  glBindFramebuffer(GL_FRAMEBUFFER, gl_bloom_fbo[0]);
+  glBindTexture(GL_TEXTURE_2D, gl_bloom_tex[1]);
+  glUniform2f(gl_blur_u_spread, 0, 1.0f/bh);
+  GLFullQuad();
+  glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 /* size of the offscreen target for a canvas of cw x ch pixels */
@@ -383,10 +574,11 @@ static void GLBindTarget() {
   glViewport(0, 0, gl_fbo_w, gl_fbo_h);
 }
 
-/* copies the finished frame to the canvas */
-static void GLPresent() {
+/* copies a finished frame (texture tex, the size of the offscreen target)
+   to the canvas */
+static void GLPresentTex(GLuint tex) {
   float rx, ry;
-  int cw, ch, filter;
+  int cw, ch, filter, fx;
 
   if (!gl_fbo) { return; }
   if (emscripten_get_canvas_element_size("#canvas", &cw, &ch) != EMSCRIPTEN_RESULT_SUCCESS
@@ -394,15 +586,20 @@ static void GLPresent() {
     cw = gl_fbo_w;
     ch = gl_fbo_h;
   }
+  glDisable(GL_BLEND);
+  fx = (enh_flags & ENH_POSTFX) != 0;
+  if (fx) { GLBloom(tex, gl_fbo_w, gl_fbo_h); }
   /* target pixels per canvas pixel */
   rx = (float)gl_fbo_w / cw;
   ry = (float)gl_fbo_h / ch;
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glViewport(0, 0, cw, ch);
-  glDisable(GL_BLEND);
   glUseProgram(gl_present_prog);
+  glUniform1f(gl_present_u_fx, fx ? 1.0f : 0.0f);
+  glActiveTexture(GL_TEXTURE1);
+  glBindTexture(GL_TEXTURE_2D, fx ? gl_bloom_tex[0] : 0);
   glActiveTexture(GL_TEXTURE0);
-  glBindTexture(GL_TEXTURE_2D, gl_fbo_tex);
+  glBindTexture(GL_TEXTURE_2D, tex);
   /* a low resolution frame without antialiasing keeps its hard pixels */
   filter = (!web_aa && rx < 1.0f) ? GL_NEAREST : GL_LINEAR;
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
@@ -413,15 +610,16 @@ static void GLPresent() {
   glUniform2f(gl_present_u_spread,
     rx > 1.0f ? (rx*0.25f)/gl_fbo_w : 0.0f,
     ry > 1.0f ? (ry*0.25f)/gl_fbo_h : 0.0f);
-  GLBatchVertex(-1, -1, 1, 1, 1, 1, 0, 0);
-  GLBatchVertex( 1, -1, 1, 1, 1, 1, 1, 0);
-  GLBatchVertex( 1,  1, 1, 1, 1, 1, 1, 1);
-  GLBatchVertex(-1, -1, 1, 1, 1, 1, 0, 0);
-  GLBatchVertex( 1,  1, 1, 1, 1, 1, 1, 1);
-  GLBatchVertex(-1,  1, 1, 1, 1, 1, 0, 1);
-  GLBatchFlush(GL_TRIANGLES);
+  GLFullQuad();
+  glActiveTexture(GL_TEXTURE1);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, 0);
   glUseProgram(gl_prog);
+}
+
+static void GLPresent() {
+  GLPresentTex(gl_fbo_tex);
 }
 
 /*
@@ -458,7 +656,11 @@ extern int image_texid;
 EMSCRIPTEN_KEEPALIVE int WebGLIds(int32_t *buf, int set) {
   int32_t *v[] = { (int32_t*)&gl_prog, (int32_t*)&gl_vbo, &gl_u_scale, &gl_u_offset, &gl_u_tex, &gl_u_texscale,
     (int32_t*)&gl_fbo, (int32_t*)&gl_fbo_tex, &gl_fbo_w, &gl_fbo_h, (int32_t*)&gl_present_prog,
-    &gl_present_u_spread, &web_credit_tex, &image_texid, &gl_max_size };
+    &gl_present_u_spread, &web_credit_tex, &image_texid, &gl_max_size,
+    &gl_u_filter, &gl_u_texsize, (int32_t*)&gl_bright_prog, (int32_t*)&gl_blur_prog, &gl_present_u_fx,
+    &gl_bright_u_spread, &gl_blur_u_spread, (int32_t*)&gl_bloom_fbo[0], (int32_t*)&gl_bloom_fbo[1],
+    (int32_t*)&gl_bloom_tex[0], (int32_t*)&gl_bloom_tex[1], &gl_bloom_w, &gl_bloom_h,
+    (int32_t*)&gl_mid_fbo, (int32_t*)&gl_mid_tex, &gl_mid_w, &gl_mid_h };
   int i, n = sizeof(v)/sizeof(v[0]);
   for (i=0;i<n;i++) { if (set) { *v[i] = buf[i]; } else { buf[i] = *v[i]; } }
   if (set) { web_credit_dirty = 1; }
@@ -720,7 +922,9 @@ static void WebRedrawImage() {
   GLDrawImage(&web_image_dim, web_image_buf, web_image_has_loc ? &web_image_loc : 0);
 }
 
+static int web_image_frame = 0; /* a picture was drawn in this frame */
 void GLDrawImage(dim2 *dim, uint8_t *buf, pnt2 *loc) {
+  web_image_frame = 1;
   web_image_dim = *dim; web_image_buf = buf;
   web_image_has_loc = loc != 0;
   if (loc) { web_image_loc = *loc; }
@@ -768,6 +972,51 @@ void GLDrawImage(dim2 *dim, uint8_t *buf, pnt2 *loc) {
 }
 
 #ifdef C1_GLES2
+/* the exact vertices of each triangle (enh.c), in step with the converted
+   triangles; gl_ext_alpha is where an interpolated frame lies between the
+   previous game frame (0) and the current one (1) */
+typedef struct {
+  enh_vert v[3];
+  int found; /* bit i: vertex i has its exact values */
+} gl_tri_ext;
+static gl_tri_ext *gl_ext = 0;
+static int gl_ext_cap = 0;
+static float gl_ext_alpha = 1.0f;
+static int gl_ext_on = 0; /* the triangles drawn are the converted ones */
+
+/* vertex position of an enhanced triangle; returns 0 when its plain
+   (rounded, flat) vertices have to be used */
+static int GLTriVerts(poly3i *poly, gl_tri_ext *e, float *xs, float *ys, float *ws) {
+  float a, dx, dy;
+  int i, interp;
+
+  if (!e || e->found != 7 || !(enh_flags & (ENH_PERSP|ENH_SUBPIXEL|ENH_INTERP))) { return 0; }
+  a = gl_ext_alpha;
+  interp = a < 1.0f && (enh_flags & ENH_INTERP);
+  for (i=0;i<3;i++) {
+    if (!e->v[i].has_prev) { interp = 0; break; }
+    dx = e->v[i].x - e->v[i].px; dy = e->v[i].y - e->v[i].py;
+    /* a jump (camera cut, respawn) is not a motion to smooth */
+    if (dx*dx + dy*dy > 64.0f*64.0f) { interp = 0; break; }
+  }
+  for (i=0;i<3;i++) {
+    if (enh_flags & (ENH_SUBPIXEL|ENH_INTERP)) {
+      xs[i] = interp ? e->v[i].px + (e->v[i].x - e->v[i].px)*a : e->v[i].x;
+      ys[i] = interp ? e->v[i].py + (e->v[i].y - e->v[i].py)*a : e->v[i].y;
+      if (!(enh_flags & ENH_SUBPIXEL) && !interp) { xs[i] = poly->verts[i].x; ys[i] = -poly->verts[i].y; }
+      ys[i] = -ys[i];
+    }
+    else { xs[i] = poly->verts[i].x; ys[i] = poly->verts[i].y; }
+    ws[i] = 1.0f;
+    if (enh_flags & ENH_PERSP) {
+      ws[i] = interp ? e->v[i].pw + (e->v[i].w - e->v[i].pw)*a : e->v[i].w;
+      if (ws[i] < 1.0f) { ws[i] = 1.0f; }
+      ws[i] *= (1.0f/256.0f);
+    }
+  }
+  return 1;
+}
+
 void GLDrawPrims(void *data, int count) {
   static const int line_idxs[6] = { 0, 1, 1, 2, 2, 0 };
   poly3i *poly;
@@ -780,8 +1029,11 @@ void GLDrawPrims(void *data, int count) {
   poly = (poly3i*)data;
   glActiveTexture(GL_TEXTURE0);
   glUniform1f(gl_u_texscale, 0.0f);
+  glUniform1f(gl_u_filter, (enh_flags & ENH_FILTER) ? 1.0f : 0.0f);
   glEnable(GL_BLEND);
   for (i=0;i<count;i++,poly++) {
+    float xs[3], ys[3], ws[3], box[4];
+    int exact;
     /* The console's GPU does not draw a primitive that is more than 1023
        units wide or 511 high. The game relies on that: geometry right in
        front of the camera, which projects to enormous triangles, simply
@@ -819,22 +1071,34 @@ void GLDrawPrims(void *data, int count) {
       else {
         if (texid == -1) { glUniform1f(gl_u_texscale, 2.0f); }
         glBindTexture(GL_TEXTURE_2D, poly->texid);
+        if (poly->texid > 0 && poly->texid < GL_TEX_DIMS && gl_tex_dims[poly->texid][0])
+          glUniform2f(gl_u_texsize, gl_tex_dims[poly->texid][0], gl_tex_dims[poly->texid][1]);
       }
       texid = poly->texid;
     }
+    exact = GLTriVerts(poly, gl_ext_on ? &gl_ext[i] : 0, xs, ys, ws);
+    box[0] = min(min(poly->uvs[0].x, poly->uvs[1].x), poly->uvs[2].x);
+    box[1] = min(min(poly->uvs[0].y, poly->uvs[1].y), poly->uvs[2].y);
+    box[2] = max3(poly->uvs[0].x, poly->uvs[1].x, poly->uvs[2].x);
+    box[3] = max3(poly->uvs[0].y, poly->uvs[1].y, poly->uvs[2].y);
     for (ii=0;ii<vert_count;ii++) {
+      gl_vertex *vert;
       idx = poly->type == 3 ? line_idxs[ii] : ii;
       /* colors are full-range 32 bit values (as passed to glColor3ui) */
-      GLBatchVertex(poly->verts[idx].x, poly->verts[idx].y,
+      GLBatchVertex(exact ? xs[idx] : poly->verts[idx].x, exact ? ys[idx] : poly->verts[idx].y,
         poly->colors[idx].r / 4294967295.0f,
         poly->colors[idx].g / 4294967295.0f,
         poly->colors[idx].b / 4294967295.0f,
         1.0f,
         poly->uvs[idx].x, poly->uvs[idx].y);
+      vert = &gl_batch[gl_batch_count-1];
+      if (exact) { vert->w = ws[idx]; }
+      vert->box[0] = box[0]; vert->box[1] = box[1]; vert->box[2] = box[2]; vert->box[3] = box[3];
     }
   }
   GLBatchFlush(mode);
   glDisable(GL_BLEND);
+  glUniform1f(gl_u_filter, 0.0f);
   glUniform1f(gl_u_texscale, 0.0f);
   glBindTexture(GL_TEXTURE_2D, 0);
   glBlendEquation(GL_FUNC_ADD);
@@ -967,10 +1231,6 @@ static void GLConvertToTris(void *ot, poly3i **tris, int *count) {
   while ((src = (uint8_t*)prim)) {
     if (prim->type == 1) {
       *(poly3i*)dst = *(poly3i*)src;
-#ifdef CFLAGS_GFX_SW_PERSP
-      for (i=0;i<3;i++)
-        ((poly3i*)dst)->verts[i].z = -1;
-#endif
       dst += sizeof(poly3i);
       ++(*count);
     }
@@ -982,9 +1242,6 @@ static void GLConvertToTris(void *ot, poly3i **tris, int *count) {
           tri.type = prim->type == 2 ? 1: 3;
           tri.next = 0;
           tri.verts[k] = ((poly4i*)src)->verts[idx];
-#ifdef CFLAGS_GFX_SW_PERSP
-          tri.verts[k].z = -1;
-#endif
           tri.colors[k] = ((poly4i*)src)->colors[idx];
           tri.texid = ((poly4i*)src)->texid;
           if (prim->type == 3) {
@@ -1002,9 +1259,31 @@ static void GLConvertToTris(void *ot, poly3i **tris, int *count) {
     else if (prim->type == 0) { ot_idx++; }
     prim = (prim_struct*)PRIM_NEXT(prim);
   }
+#ifdef C1_GLES2
+  /* exact vertices: looked up by the rounded ones, before they are flipped */
+  if (*count > gl_ext_cap) {
+    free(gl_ext);
+    gl_ext_cap = *count + 4096;
+    gl_ext = malloc(gl_ext_cap * sizeof(gl_tri_ext));
+  }
+  dst = (uint8_t*)*tris;
+  for (i=0;i<*count && gl_ext;i++) {
+    gl_ext[i].found = 0;
+    if (enh_flags & (ENH_PERSP|ENH_SUBPIXEL|ENH_INTERP)) {
+      for (j=0;j<3;j++) {
+        vec *v = &((poly3i*)dst)->verts[j];
+        if (EnhLookup(v->x, v->y, v->z, &gl_ext[i].v[j])) { gl_ext[i].found |= 1 << j; }
+      }
+    }
+    dst += sizeof(poly3i);
+  }
+#endif
   dst = (uint8_t*)*tris;
   for (i=0;i<*count;i++) {
     for (j=0;j<3;j++) {
+#ifdef CFLAGS_GFX_SW_PERSP
+      ((poly3i*)dst)->verts[j].z = -1;
+#endif
       ((poly3i*)dst)->verts[j].y = -((poly3i*)dst)->verts[j].y;
       ((poly3i*)dst)->colors[j].a = ~0; /* for now */
     }
@@ -1012,15 +1291,27 @@ static void GLConvertToTris(void *ot, poly3i **tris, int *count) {
   }
 }
 
+static poly3i *gl_tris = 0;
+static int gl_tris_count = -1; /* converted already for this frame */
+
 static void GLDraw(void *ot) {
   poly3i *tris;
   int count;
 
-  GLConvertToTris(ot, &tris, &count);
+  if (gl_tris_count >= 0) { tris = gl_tris; count = gl_tris_count; }
+  else { GLConvertToTris(ot, &tris, &count); }
+  gl_tris_count = -1;
+#ifdef C1_GLES2
+  gl_ext_alpha = 1.0f;
+  gl_ext_on = gl_ext != 0;
+#endif
 #ifdef __EMSCRIPTEN__
   web_debug[1] = count;
 #endif
   GLDrawPrims(tris, count);
+#ifdef C1_GLES2
+  gl_ext_on = 0;
+#endif
 }
 
 int GLRoundTicks(int ticks) {
@@ -1035,10 +1326,8 @@ int GLRoundTicks(int ticks) {
   return ticks;
 }
 
+static void GLDrawBg();
 void GLClear() {
-  zone_header *header;
-  rgb8 fill;
-  int fh;
 
 #ifdef C1_GLES2
   GLBindTarget();
@@ -1061,6 +1350,15 @@ void GLClear() {
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
 #endif
+  GLDrawBg();
+}
+
+/* the background colors of the frame */
+static void GLDrawBg() {
+  zone_header *header;
+  rgb8 fill;
+  int fh;
+
   if (!(cur_display_flags & 0x80000)) {
     /* fill bg color(s) */
     header = (zone_header*)cur_zone->items[0];
@@ -1076,6 +1374,44 @@ void GLClear() {
     }
   }
 }
+
+#ifdef C1_GLES2
+/* Draws and shows a frame between the one on screen and the coming one
+   (its primitives are ready while the engine waits for the display),
+   alpha of the way. The vertices move from where they were in the last
+   frame to where they are now (enh.c); everything else is the coming frame. */
+static void GLDrawMid(float alpha) {
+  int f;
+
+  if (!gl_mid_fbo || gl_mid_w != gl_fbo_w || gl_mid_h != gl_fbo_h) {
+    GLMakeTarget(&gl_mid_fbo, &gl_mid_tex, gl_fbo_w, gl_fbo_h, GL_LINEAR);
+    gl_mid_w = gl_fbo_w; gl_mid_h = gl_fbo_h;
+  }
+  if (gl_tris_count < 0) { GLConvertToTris(context.ot, &gl_tris, &gl_tris_count); }
+  glBindFramebuffer(GL_FRAMEBUFFER, gl_mid_fbo);
+  glViewport(0, 0, gl_fbo_w, gl_fbo_h);
+  glClearColor(0, 0, 0, 1);
+  glClear(GL_COLOR_BUFFER_BIT);
+  GLSetProjection(gl_scale[0], gl_scale[1], gl_offset[0], gl_offset[1]);
+  GLDrawBg();
+  gl_ext_alpha = alpha;
+  gl_ext_on = gl_ext != 0;
+  GLDrawPrims(gl_tris, gl_tris_count);
+  gl_ext_on = 0;
+  gl_ext_alpha = 1.0f;
+  WebDrawCredit();
+  f = fade_counter; /* as GLUpdate does, without stepping the fade */
+  if (f < -2) { GLDrawOverlay(f + 256); }
+  else if (f < 0) { GLDrawOverlay(256); }
+  else if (f > 0) { GLDrawOverlay(f); }
+  GLDrawRect(0, 0, 512, 12, 0, 0, 0);
+  GLDrawRect(0, 228, 512, 12, 0, 0, 0);
+  GLPresentTex(gl_mid_tex);
+  web_debug[19]++; /* interpolated frames shown */
+  glBindFramebuffer(GL_FRAMEBUFFER, gl_fbo);
+  glViewport(0, 0, gl_fbo_w, gl_fbo_h);
+}
+#endif
 
 void GLUpdate() {
   int ticks_elapsed, elapsed_since;
@@ -1125,6 +1461,14 @@ void GLUpdate() {
         WebRedrawImage(); /* a loading picture lives only on the GPU */
         WebAudioReopen(); /* so does the page's audio node */
         { extern void WebMidiRestart(); WebMidiRestart(); } /* music starts over */
+        gl_tris_count = -1;
+      }
+      ticks_elapsed = GetTicksElapsed();
+      /* a refresh before the coming frame is due: show it a frame between */
+      if (loaded == 0 && (enh_flags & ENH_INTERP) && ticks_elapsed - context.draw_stamp < 32
+       && ns.draw_skip_counter == 0 && !web_image_frame && gl_fbo && !document_hidden()) {
+        float a = (ticks_elapsed - context.draw_stamp) / 34.0f;
+        if (a > 0.05f && a < 0.95f) { GLDrawMid(a); }
       }
     }
     ticks_elapsed = GetTicksElapsed();
@@ -1185,6 +1529,8 @@ void GLUpdate() {
   /* anything drawn from here on belongs to the next frame */
   glBindFramebuffer(GL_FRAMEBUFFER, gl_fbo);
   glViewport(0, 0, gl_fbo_w, gl_fbo_h);
+  web_image_frame = 0;
+  EnhEndFrame();
 #endif
 }
 
