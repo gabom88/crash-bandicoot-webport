@@ -361,3 +361,19 @@ src/pad.c, src/gool.c, src/gfx.c and src/main.c, so the native build is unchange
 - Double jump: a second Cross in the air repeats the upward speed of the jump, once.
 - Far view, no fog: farther draw distance and the fog pass is skipped.
 - Counters on screen: fruit, lives, boxes and masks, drawn by the page.
+
+## Save states
+
+A save state is a snapshot of the whole engine heap, taken while the engine
+waits for the next display refresh (`WebWaitFrame` in `src/pc/gfx/gl.c`). At
+that moment asyncify has unwound the call stack into a buffer inside the heap,
+so restoring the heap bytes, the asyncify data pointer and the stack pointer
+resumes the engine exactly where the save was made. After a load the clock
+is moved on (`ticks_base`) and every texture atlas is uploaded again.
+
+- One slot, gzipped in IndexedDB (`c1web-state`). It loads only in the build
+  that made it.
+- Keys: Save F5, Load F9 (change them in Keyboard and gamepads). The pause
+  menu has Save state, Load state and an Autosave switch (every 10 s).
+- When a save state exists, Play asks whether to continue. New game starts
+  with autosave off, so the save state is not overwritten.

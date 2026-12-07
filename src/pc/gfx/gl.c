@@ -12,11 +12,36 @@
 /* Yields to the browser until the next display refresh, so frames are
    presented in step with the screen and DOM events / audio callbacks get a
    chance to run. A hidden tab gets no animation frames: poll slowly instead. */
-EM_ASYNC_JS(void, WebWaitFrame, (), {
+/* Waits for the next display refresh. While the engine is suspended here
+   (asyncify has unwound the call stack into its data buffer, inside the
+   heap), the whole wasm heap is a consistent picture of the game: the page
+   uses that moment for save states (c1web.js, Module.c1StateReq). A load
+   copies a saved heap back, with the asyncify buffer and stack pointer of
+   that moment, so the engine resumes exactly where the save was made.
+   Returns the ms between the save and now after a load, else 0. */
+EM_JS_DEPS(c1state, "$stackSave,$stackRestore,emscripten_resize_heap");
+EM_ASYNC_JS(double, WebWaitFrame, (uint32_t top), {
   await new Promise(function(resolve) {
     if (document.hidden) { setTimeout(resolve, 100); return; }
     requestAnimationFrame(function() { resolve(); });
   });
+  var q = Module.c1StateReq;
+  if (!q) return 0;
+  Module.c1StateReq = null;
+  try {
+    if (q.op === 'save') {
+      q.done({ heap: HEAPU8.slice(0, top), data: Asyncify.currData, sp: stackSave(), now: performance.now() });
+      return 0;
+    }
+    var s = q.state;
+    if (s.heap.length > HEAPU8.length) _emscripten_resize_heap(s.heap.length);
+    HEAPU8.set(s.heap);
+    if (top > s.heap.length) HEAPU8.fill(0, s.heap.length, top);
+    Asyncify.currData = s.data;
+    stackRestore(s.sp);
+    q.done(true);
+    return performance.now() - s.now;
+  } catch (e) { q.fail(e); return 0; }
 });
 
 /* Values shown by the page's debug panel (see WebDebugInfo below). */
@@ -30,6 +55,7 @@ static double web_resume_time = 0;
 #include <GL/gl.h>
 #endif
 
+#include <unistd.h>
 #include "gl.h"
 #include "pcgfx.h"
 #include "globals.h"
@@ -1038,7 +1064,14 @@ void GLUpdate() {
      came slightly early, and take a third one: 20 fps for that frame. 32
      ticks leave room for the jitter and select the same refresh. */
   while (ticks_elapsed - context.draw_stamp < 32) {
-    WebWaitFrame(); /* a busy wait would freeze the browser tab */
+    { /* a busy wait would freeze the browser tab */
+      double loaded = WebWaitFrame((uint32_t)(uintptr_t)sbrk(0));
+      if (loaded != 0) { /* a save state was loaded: carry its clock over */
+        extern int32_t ticks_base;
+        ticks_base += (int32_t)(loaded * (1000000.0 / 963765.0));
+        TexturesInvalidate(); /* GL textures live outside the heap */
+      }
+    }
     ticks_elapsed = GetTicksElapsed();
   }
 #else

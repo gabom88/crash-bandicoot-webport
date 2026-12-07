@@ -111,6 +111,12 @@ void TexturesKill() {
   }
 }
 
+/* marks every atlas for upload again (after a save state load) */
+void TexturesInvalidate() {
+  int i;
+  for (i=0;i<TEX_TPAGE_COUNT*6;i++) { cache.atlases[i].invalid = 1; }
+}
+
 void TexturesUpdate() {
   tex_atlas *atlas;
   rect2 rect;

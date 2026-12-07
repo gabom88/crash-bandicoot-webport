@@ -20,6 +20,11 @@ una app instalable que funciona sin conexión y una serie de mods de juego.
 </p>
 <p align="center"><img src="doc/img/launcher-keys.png" width="520" alt="Teclado y mandos"></p>
 
+
+### Save states
+
+Guarda y carga la partida en cualquier momento: **F5** guarda, **F9** carga (se cambian en *Keyboard and gamepads*), o desde el menú de pausa. El **autosave** guarda cada 10 segundos (interruptor en el menú de pausa). Al pulsar Play, si hay un save state, el launcher pregunta si quieres continuar; si eliges *New game*, el autosave arranca apagado para no sobrescribirlo.
+
 ## Contenido ##
 
 - [Cargar el juego](#cargar-el-juego)

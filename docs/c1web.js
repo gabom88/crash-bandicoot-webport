@@ -1223,18 +1223,20 @@
     ['cross', '✕ Jump'], ['square', '□ Spin'], ['circle', '○ Spin'], ['triangle', '△'],
     ['start', 'Start'], ['select', 'Select'],
     ['l1', 'L1'], ['r1', 'R1'], ['l2', 'L2'], ['r2', 'R2'],
-    ['menu', 'Pause menu']
+    ['menu', 'Pause menu'], ['save', 'Save state'], ['load', 'Load state']
   ];
   var DEFAULT_BINDS = {
     up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
     cross: 'Space', square: 'KeyN', circle: 'KeyM', triangle: 'KeyB',
     start: 'Enter', select: 'Backspace',
     l1: 'KeyQ', r1: 'KeyE', l2: 'Digit1', r2: 'Digit3',
-    menu: 'Escape' /* not a pad button: opens the launcher's pause menu */
+    menu: 'Escape', /* not a pad button: opens the launcher's pause menu */
+    save: 'F5', load: 'F9' /* save states (page actions too) */
   };
   var RESERVED_CODES = ['F2', 'Tab']; /* debug panel / moves the browser focus */
   var binds = Object.assign({}, DEFAULT_BINDS);
   try { Object.assign(binds, JSON.parse(localStorage.getItem(BINDS_KEY) || '{}')); } catch (_) { /* defaults */ }
+  var PAGE_BINDS = ['menu', 'save', 'load']; /* handled by the page, not the pad */
   var waitingFor = null; /* pad button whose key is being chosen */
 
   function saveBinds() {
@@ -1253,7 +1255,7 @@
   }
 
   function buttonForCode(code) {
-    for (var btn in binds) { if (btn !== 'menu' && binds[btn] === code) { return btn; } }
+    for (var btn in binds) { if (PAGE_BINDS.indexOf(btn) < 0 && binds[btn] === code) { return btn; } }
     return null;
   }
 
@@ -1320,6 +1322,13 @@
       if (down && !e.repeat) {
         releaseKeyboard();
         if (screenEditing) { closeScreenEditor(); } else if ($('menu').hidden) { openMenu(); } else { closeMenu(); }
+      }
+      return;
+    }
+    if (e.code === binds.save || e.code === binds.load) {
+      e.preventDefault();
+      if (down && !e.repeat) {
+        if (e.code === binds.save) { saveState(false); } else { loadState(); }
       }
       return;
     }
@@ -1771,6 +1780,9 @@
     $('opt-touch').value = prefs.touch;
     $('opt-fullscreen-label').textContent = isFullscreen() ? 'Exit fullscreen' : 'Fullscreen';
     $('quit-confirm').hidden = true;
+    $('opt-state-save-key').textContent = keyName(binds.save);
+    $('opt-state-load-key').textContent = keyName(binds.load);
+    $('opt-autosave').checked = autosaveOn;
     segRefresh();
     $('menu').hidden = false;
   }
@@ -1803,6 +1815,14 @@
     $('opt-aa').addEventListener('change', function () { prefs.aa = +this.value; savePrefs(); applyRender(); });
     $('opt-edit').addEventListener('click', openTouchEditor);
     $('opt-debug').addEventListener('click', function () { closeMenu(); toggleDebug(); });
+    $('opt-state-save').addEventListener('click', function () { closeMenu(); saveState(false); });
+    $('opt-state-load').addEventListener('click', function () { closeMenu(); loadState(); });
+    $('opt-autosave').checked = autosaveOn;
+    $('opt-autosave').addEventListener('change', function () {
+      setAutosave(this.checked);
+      prefs.autosave = this.checked;
+      savePrefs();
+    });
     $('opt-log').addEventListener('click', function () {
       closeMenu();
       openReport('Log', buildReport('(none: report opened from the menu)', '', '(not an error)'));
@@ -2023,6 +2043,138 @@
   document.querySelectorAll('select[data-seg]').forEach(segBuild);
   segRefresh();
 
+
+  /* ---- save states ---------------------------------------------------
+     A save state is the whole engine heap, taken while the engine waits for
+     the next display refresh (WebWaitFrame in src/pc/gfx/gl.c), gzipped and
+     kept in IndexedDB. One slot: Save, Load and the autosave share it. It
+     only loads in the build that made it (the heap layout changes). */
+
+  var STATE_DB = 'c1web-state', STATE_KEY = 'slot';
+  var stateBusy = false, autosaveOn = prefs.autosave !== false, autosaveTimer = 0;
+  var pendingLoad = null; /* state to load as the game starts */
+
+  function stateDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(STATE_DB, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('states'); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function stateTx(mode, fn) {
+    return stateDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('states', mode), store = tx.objectStore('states');
+        var req = fn(store);
+        tx.oncomplete = function () { db.close(); resolve(req && req.result); };
+        tx.onerror = tx.onabort = function () { db.close(); reject(tx.error); };
+      });
+    });
+  }
+  function stateGet() { return stateTx('readonly', function (st) { return st.get(STATE_KEY); }); }
+  function statePut(v) { return stateTx('readwrite', function (st) { return st.put(v, STATE_KEY); }); }
+  function stateDelete() { return stateTx('readwrite', function (st) { return st.delete(STATE_KEY); }); }
+
+  function gz(bytes, dir) {
+    if (typeof CompressionStream === 'undefined') { return Promise.resolve(dir ? new Blob([bytes]) : bytes); }
+    var stream = new Blob([bytes]).stream().pipeThrough(dir ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+    var r = new Response(stream);
+    return dir ? r.blob() : r.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+
+  function engineRequest(op, state) {
+    return new Promise(function (resolve, reject) {
+      Module.c1StateReq = { op: op, state: state, done: resolve, fail: reject };
+    });
+  }
+
+  var toastTimer = 0;
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 1800);
+  }
+
+  function saveState(auto) {
+    if (!playing || stateBusy) { return Promise.resolve(false); }
+    stateBusy = true;
+    var t0 = performance.now();
+    return engineRequest('save').then(function (snap) {
+      var compressed = typeof CompressionStream !== 'undefined';
+      return gz(snap.heap, true).then(function (blob) {
+        return statePut({
+          build: BUILD.id, time: Date.now(), size: snap.heap.length, gz: compressed,
+          data: snap.data, sp: snap.sp, now: snap.now, heap: blob
+        });
+      });
+    }).then(function () {
+      note((auto ? 'autosave' : 'state saved') + ' in ' + Math.round(performance.now() - t0) + ' ms');
+      if (!auto) { toast('State saved'); }
+      refreshStateStatus();
+      return true;
+    }, function (e) {
+      note('save state failed: ' + (e && e.message || e));
+      toast('Could not save the state');
+      return false;
+    }).then(function (ok) { stateBusy = false; return ok; });
+  }
+
+  function readState(rec) {
+    var blob = rec.heap;
+    var bytes = rec.gz ? gz(blob, false) : (blob instanceof Blob ? blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }) : Promise.resolve(blob));
+    return bytes.then(function (heap) { return { heap: heap, data: rec.data, sp: rec.sp, now: rec.now }; });
+  }
+
+  function loadState(rec) {
+    if (!playing || stateBusy) { return Promise.resolve(false); }
+    stateBusy = true;
+    return (rec ? Promise.resolve(rec) : stateGet()).then(function (r) {
+      if (!r) { toast('No save state yet'); return false; }
+      if (r.build !== BUILD.id) { toast('The save state is from another version'); return false; }
+      return readState(r).then(function (st) { return engineRequest('load', st); }).then(function () {
+        /* the heap brought back the settings of that moment: apply the current ones */
+        applyVolume(); applyRender(); applyAspect(); applyMods(); applyDebug();
+        releaseKeyboard();
+        note('state loaded');
+        toast('State loaded');
+        return true;
+      });
+    }).then(null, function (e) {
+      note('load state failed: ' + (e && e.message || e));
+      toast('Could not load the state');
+      return false;
+    }).then(function (ok) { stateBusy = false; return ok; });
+  }
+
+  function setAutosave(on) {
+    autosaveOn = on;
+    var box = $('opt-autosave');
+    if (box) { box.checked = on; }
+  }
+  function startAutosave() {
+    clearInterval(autosaveTimer);
+    autosaveTimer = setInterval(function () {
+      if (autosaveOn && playing && !document.hidden) { saveState(true); }
+    }, 10000);
+  }
+
+  function refreshStateStatus() {
+    stateGet().then(function (r) {
+      var line = $('state-status');
+      $('state-delete').hidden = !r;
+      if (!r) { line.textContent = 'No save state yet.'; return; }
+      line.textContent = 'Saved ' + new Date(r.time).toLocaleString() + (r.build !== BUILD.id ? ' (another version: it will not load).' : '.');
+    }, function () { /* no IndexedDB */ });
+  }
+  refreshStateStatus();
+  $('state-delete').addEventListener('click', function () {
+    if (!confirm('Delete the save state?')) { return; }
+    stateDelete().then(refreshStateStatus, refreshStateStatus);
+  });
+
   /* keyboard and gamepads dialog */
   $('launcher-keys').addEventListener('click', function () {
     var d = $('keyboard-dialog');
@@ -2036,6 +2188,18 @@
   /* ---- start -------------------------------------------------------- */
 
   $('play').addEventListener('click', function () {
+    if (started) { return; }
+    stateGet().then(function (r) {
+      if (!r || r.build !== BUILD.id) { startGame(); return; }
+      $('state-when').textContent = new Date(r.time).toLocaleString();
+      $('state-confirm').hidden = false;
+      $('state-continue').focus();
+      $('state-continue').onclick = function () { $('state-confirm').hidden = true; pendingLoad = r; startGame(); };
+      $('state-new').onclick = function () { $('state-confirm').hidden = true; setAutosave(false); startGame(); };
+    }, function () { startGame(); });
+  });
+
+  function startGame() {
     if (started) { return; }
     started = true;
     playing = true;
@@ -2072,5 +2236,11 @@
     }
     /* SDL sets its own canvas size when it creates the window */
     settle();
-  });
+    startAutosave();
+    if (pendingLoad) {
+      var rec = pendingLoad;
+      pendingLoad = null;
+      loadState(rec);
+    }
+  }
 })();

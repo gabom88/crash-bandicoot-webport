@@ -735,3 +735,12 @@ body.debug-on { --side: min(340px, 42vw); }
 #mod-hud-box .hud-fruit { color: var(--fire); }
 #mod-hud-box .hud-sep { width: .6rem; }
 .mods > .field-help { margin: .7rem 0 0; font-size: .74rem; line-height: 1.4; color: var(--dim); }
+
+/* save states */
+.state-confirm { position: fixed; z-index: 60; border-radius: 0; }
+#toast {
+  position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 70;
+  padding: .55rem 1rem; border: 2px solid var(--accent); border-radius: .6rem;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--text, #fff);
+  font-weight: 700; pointer-events: none; box-shadow: 0 8px 24px #0009;
+}
