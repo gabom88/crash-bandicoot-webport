@@ -2165,11 +2165,37 @@
     stateGet().then(function (r) {
       var line = $('state-status');
       $('state-delete').hidden = !r;
+      $('state-export').hidden = !r;
       if (!r) { line.textContent = 'No save state yet.'; return; }
       line.textContent = 'Saved ' + new Date(r.time).toLocaleString() + (r.build !== BUILD.id ? ' (another version: it will not load).' : '.');
     }, function () { /* no IndexedDB */ });
   }
   refreshStateStatus();
+  /* file: one JSON line (the record without the heap), then the heap bytes
+     as stored (gzipped). Any version can export; loading checks the build. */
+  $('state-export').addEventListener('click', function () {
+    stateGet().then(function (r) {
+      if (!r) { return; }
+      var meta = Object.assign({}, r); delete meta.heap;
+      var blob = new Blob([JSON.stringify(meta) + '\n', r.heap], { type: 'application/octet-stream' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'crash-' + new Date(r.time).toISOString().replace(/[:.]/g, '-') + '.c1state';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    });
+  });
+  $('state-import').addEventListener('change', function () {
+    var f = this.files[0];
+    this.value = '';
+    if (!f) { return; }
+    f.arrayBuffer().then(function (buf) {
+      var u8 = new Uint8Array(buf), nl = u8.indexOf(10);
+      var meta = JSON.parse(new TextDecoder().decode(u8.subarray(0, nl)));
+      meta.heap = new Blob([u8.subarray(nl + 1)]);
+      return statePut(meta);
+    }).then(function () { refreshStateStatus(); toast('Save state restored'); }, function () { toast('Not a save state file'); });
+  });
   $('state-delete').addEventListener('click', function () {
     if (!confirm('Delete the save state?')) { return; }
     stateDelete().then(refreshStateStatus, refreshStateStatus);

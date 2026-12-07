@@ -128,3 +128,17 @@ EMSCRIPTEN_KEEPALIVE void WebModsListObjects(void) {
     GoolObjectHandleTraverseTreePreorder((gool_object*)&handles[i], WebModsListOne, 0);
 }
 
+
+/* object pool use, for the debug panel: [free, per handle 0..7] */
+extern gool_handle free_objects;
+static int web_obj_counts[9];
+static int WebCountOne(gool_object *obj, int arg) { web_obj_counts[arg]++; return 0; }
+EMSCRIPTEN_KEEPALIVE int *WebObjectCounts(void) {
+  gool_object *o;
+  int i;
+  for (i = 0; i < 9; i++) { web_obj_counts[i] = 0; }
+  for (o = GoolObjectGetChildren((gool_object*)&free_objects); o; o = o->sibling) { web_obj_counts[0]++; }
+  for (i = 0; i < 8; i++)
+    GoolObjectHandleTraverseTreePreorder((gool_object*)&handles[i], WebCountOne, i + 1);
+  return web_obj_counts;
+}

@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icons/icon-192.png">
 <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="c1web.css?v=20261207-013703">
+<link rel="stylesheet" href="c1web.css?v=20261207-014456">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -184,6 +184,8 @@
           <label>Save state</label>
           <p>A snapshot of the game at any moment: save and load with the keys in <strong>Keyboard and gamepads</strong> (F5 / F9) or from the pause menu. Autosave keeps it fresh every 10 seconds. <span id="state-status">No save state yet.</span></p>
           <div class="actions">
+            <button id="state-export" type="button" hidden>Download save state</button>
+            <label class="button" id="state-import-label">Restore save state<input type="file" id="state-import" accept=".c1state" hidden></label>
             <button id="state-delete" class="ghost" type="button" hidden>Delete save state</button>
           </div>
         </div>
@@ -467,13 +469,13 @@
   <button id="link-close" type="button" aria-label="Close">✕</button>
 </div>
 
-<script src="version.js?v=20261207-013703"></script>
-<script src="js/dpad-gemuboy.js?v=20261207-013703"></script>
-<script src="js/touch.js?v=20261207-013703"></script>
-<script src="js/sha256.js?v=20261207-013703"></script>
-<script src="js/zippack.js?v=20261207-013703"></script>
-<script src="js/netpack.js?v=20261207-013703"></script>
-<script src="c1web.js?v=20261207-013703"></script>
-<script async src="c1.js?v=20261207-013703"></script>
+<script src="version.js?v=20261207-014456"></script>
+<script src="js/dpad-gemuboy.js?v=20261207-014456"></script>
+<script src="js/touch.js?v=20261207-014456"></script>
+<script src="js/sha256.js?v=20261207-014456"></script>
+<script src="js/zippack.js?v=20261207-014456"></script>
+<script src="js/netpack.js?v=20261207-014456"></script>
+<script src="c1web.js?v=20261207-014456"></script>
+<script async src="c1.js?v=20261207-014456"></script>
 </body>
 </html>
