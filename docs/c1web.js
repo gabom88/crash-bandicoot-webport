@@ -1384,8 +1384,10 @@
   /* ---- preferences ---------------------------------------------------- */
 
   var PREFS_KEY = 'c1web.prefs.v1';
-  var prefs = { touch: 'auto', debug: false, volume: 100, aspect: 'fill', res: 0, aa: 1, enh: 31, skipIntro: true };
+  var prefs = { touch: 'auto', debug: false, volume: 100, aspect: 'fill', res: 0, aa: 1, enh: 32767, enhV: 2, skipIntro: true };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (_) { /* defaults */ }
+  /* switches added after a player saved their choices start on */
+  if (prefs.enhV !== 2) { prefs.enh = (isNaN(+prefs.enh) ? 32767 : +prefs.enh) | 32736; prefs.enhV = 2; }
   function savePrefs() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) { /* ignore */ }
   }
@@ -1766,6 +1768,7 @@
 
   /* internal resolution (a multiple of the original 240 rows, 0 = the size
      of the window) and antialiasing (supersampling) */
+  var ENH_BITS = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];
   function applyRender() {
     var res = [0, 1, 2, 3, 4].indexOf(+prefs.res) >= 0 ? +prefs.res : 0;
     var aa = prefs.aa === 0 || prefs.aa === '0' ? 0 : 1;
@@ -1773,9 +1776,9 @@
     $('opt-aa').value = String(aa);
     try { Module._WebSetRender(res, aa); } catch (_) { /* engine not ready */ }
     /* picture enhancements (src/pc/gfx/enh.h): one bit per switch */
-    var enh = (+prefs.enh) & 31;
-    if (isNaN(+prefs.enh)) enh = 31;
-    [1, 2, 4, 8, 16].forEach(function (bit) { $('opt-enh-' + bit).checked = !!(enh & bit); });
+    var enh = (+prefs.enh) & 32767;
+    if (isNaN(+prefs.enh)) enh = 32767;
+    ENH_BITS.forEach(function (bit) { $('opt-enh-' + bit).checked = !!(enh & bit); });
     try { Module._WebSetEnhance(enh); } catch (_) { /* engine not ready */ }
   }
 
@@ -1818,9 +1821,9 @@
     });
     $('opt-res').addEventListener('change', function () { prefs.res = +this.value; savePrefs(); applyRender(); });
     $('opt-aa').addEventListener('change', function () { prefs.aa = +this.value; savePrefs(); applyRender(); });
-    [1, 2, 4, 8, 16].forEach(function (bit) {
+    ENH_BITS.forEach(function (bit) {
       $('opt-enh-' + bit).addEventListener('change', function () {
-        var enh = isNaN(+prefs.enh) ? 31 : (+prefs.enh) & 31;
+        var enh = isNaN(+prefs.enh) ? 32767 : (+prefs.enh) & 32767;
         prefs.enh = this.checked ? (enh | bit) : (enh & ~bit);
         savePrefs(); applyRender();
       });

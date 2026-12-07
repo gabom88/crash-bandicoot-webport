@@ -702,6 +702,38 @@ static inline wgeo_vertex *SwWorldVertex(vert_id vert_id) {
 extern rect2 screen;
 static uint8_t sw_listed[8][4096/8];
 
+/* a level polygon lying flat on the water of the zone: drawn with the
+   water effect (prim flag 0x10, see gl.c) */
+#define SW_PRIM_WATER 0x10
+#define SW_PRIM_BACKDROP 0x20 /* the sky: no distance haze */
+static int SwIsWater(zone_world *world, vec *u_verts) {
+  zone_header *header;
+  int32_t wy, y;
+  int i;
+
+  if (!(enh_flags & ENH_WATER) || !cur_zone || !world->header) { return 0; }
+  header = (zone_header*)cur_zone->items[0];
+  if (!(header->flags & ZONE_FLAG_HAS_WATER)) { return 0; }
+  wy = header->water_y >> 8;
+  for (i=0;i<3;i++) {
+    y = world->header->trans_y + u_verts[i].y;
+    if (y < wy - 48 || y > wy + 48) { return 0; }
+  }
+  return 1;
+}
+
+/* depth beyond which the extended draw distance adds the level polygons
+   that the precomputed lists leave out */
+static int32_t SwFarDepth() {
+  zone_header *header;
+  int32_t d;
+
+  header = (zone_header*)cur_zone->items[0];
+  d = header->visibility_depth >> 8;
+  if (d <= 0) { d = 12000; }
+  return d / 2;
+}
+
 static void SwTransformWorldsWide(
   poly_id_list *poly_id_list,
   void *ot,
@@ -726,8 +758,14 @@ static void SwTransformWorldsWide(
   int texid, z_idx, ok, inside;
   int i, ii, world_idx, poly_idx, poly_count, info_idx, world_count;
 
+  int32_t far_depth, zmin;
+  int far_view;
+
   half = screen.w / 2;
-  if (half <= 256 || !cur_zone) { return; }
+  if (!cur_zone) { return; }
+  far_view = (enh_flags & ENH_FARVIEW) != 0;
+  if (half <= 256 && !far_view) { return; }
+  far_depth = SwFarDepth();
   header = (zone_header*)cur_zone->items[0];
   world_count = header->world_count;
   if (world_count > 8) { world_count = 8; }
@@ -791,6 +829,12 @@ static void SwTransformWorldsWide(
       /* only what reaches into the extra width; the 4:3 middle is the
          list's (anything else there is hidden behind it) */
       inside = minx >= -256 && maxx <= 256;
+      /* extended draw distance: also the far polygons in the middle,
+         which the lists drop (they pop in as the camera comes closer) */
+      if (inside && far_view && !world->header->is_backdrop) {
+        zmin = min(min(r_verts[0].z, r_verts[1].z), r_verts[2].z);
+        if (zmin > far_depth) { inside = 0; }
+      }
       if (inside || maxx < -half || minx > half || maxy < -120 || miny > 120) { continue; }
       info_idx = poly->tinf_idx;
       wgeo_info = (wgeo_texinfo*)(&((uint32_t*)texinfos)[info_idx]);
@@ -815,6 +859,8 @@ static void SwTransformWorldsWide(
       }
       prim->texid = texid;
       prim->flags = info.semi_trans;
+      if (SwIsWater(world, u_verts)) { prim->flags |= SW_PRIM_WATER; }
+      if (world->header->is_backdrop) { prim->flags |= SW_PRIM_BACKDROP; }
       z_sum = prim->verts[0].z+prim->verts[1].z+prim->verts[2].z;
       z_idx = limit(far - (z_sum/32), 0, 0x7FF);
       if (world->header->is_backdrop) { z_idx = 0; } /* sky: behind everything */
@@ -919,6 +965,10 @@ static void SwTransformAndShadeWorlds(
     }
     prim->texid = texid;
     prim->flags = info.semi_trans;
+#ifdef __EMSCRIPTEN__
+    if (SwIsWater(world, u_verts)) { prim->flags |= SW_PRIM_WATER; }
+    if (world->header->is_backdrop) { prim->flags |= SW_PRIM_BACKDROP; }
+#endif
     z_sum = prim->verts[0].z+prim->verts[1].z+prim->verts[2].z;
     z_idx = far - (z_sum/32);
     z_idx = limit(z_idx, 0, 0x7FF);

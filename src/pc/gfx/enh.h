@@ -17,6 +17,17 @@
 #define ENH_FILTER   0x04 /* smoothed textures */
 #define ENH_POSTFX   0x08 /* bloom and color grading */
 #define ENH_INTERP   0x10 /* frames interpolated up to the display rate */
+#define ENH_HDTEX    0x20 /* textures upscaled (edge-aware 2x) */
+#define ENH_FARVIEW  0x40 /* extended draw distance */
+#define ENH_FOG      0x80 /* distance haze */
+#define ENH_SHADOW   0x100 /* soft contact shadow under Crash */
+#define ENH_RAYS     0x200 /* light shafts from the sky */
+#define ENH_WATER    0x400 /* water shimmer */
+#define ENH_TINT     0x800 /* per-level color tint */
+#define ENH_DITHER   0x1000 /* dithered output (no color banding) */
+#define ENH_FXAA     0x2000 /* edge antialiasing */
+#define ENH_SHARPEN  0x4000 /* adaptive sharpening */
+#define ENH_ALL      0x7FFF
 
 #define ENH_KEY_NONE   0
 #define ENH_KEY_WORLD  1 /* static geometry: keyed by its coordinates */

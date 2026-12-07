@@ -19,7 +19,7 @@
 #include "enh.h"
 #include <string.h>
 
-int enh_flags = ENH_PERSP | ENH_SUBPIXEL | ENH_FILTER | ENH_POSTFX | ENH_INTERP;
+int enh_flags = ENH_ALL;
 
 #ifdef __EMSCRIPTEN__
 
@@ -47,6 +47,7 @@ static pos_entry pos_table[POS_SIZE];
 static id_entry id_table[ID_SIZE];
 static uint32_t frame = 2;
 
+float enh_max_w = 0, enh_last_max_w = 0;
 static int key_mode = ENH_KEY_NONE;
 static uint32_t key_obj = 0;
 static int key_seq = 0;
@@ -107,6 +108,7 @@ void EnhRecord(int32_t ix, int32_t iy, int32_t iz,
   pos_entry *e;
   enh_vert v;
 
+  if (w > enh_max_w) { enh_max_w = w; }
   v.x = (float)((double)sx / 65536.0);
   v.y = (float)((double)sy / 65536.0);
   v.w = w;
@@ -151,6 +153,7 @@ int EnhLookup(int32_t ix, int32_t iy, int32_t iz, enh_vert *out) {
 }
 
 void EnhEndFrame() {
+  enh_last_max_w = enh_max_w; enh_max_w = 0;
   frame++;
 }
 

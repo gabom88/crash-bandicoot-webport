@@ -410,3 +410,20 @@ and `src/pc/gfx/gl.c`.
 
 The game only hands the renderer rounded 2D vertices: `SwRotTransPers`
 reports the exact projection to `enh.c`, which keys it by the rounded result.
+
+More switches, also on by default:
+
+- HD textures: the level's textures are enlarged 2x with Scale2x when they
+  are made (edges stay sharp and turn diagonal instead of stepped).
+- Extended draw distance: the wide pass also draws the far level polygons
+  in the middle of the picture that the precomputed lists leave out.
+- Distance haze: far geometry fades toward the sky color (not in zones with
+  the game's own fog, nor in dark ones; not on the sky itself).
+- Soft shadow under Crash: a disc where he last stood, fading as he jumps.
+- Light shafts: the bright parts of the bloom smeared toward a light above
+  the screen, in levels with a bright sky.
+- Water shimmer: level polygons lying at the zone's water height get moving
+  glints.
+- Level color tint: a touch of the sky color; dark places a little colder.
+- Dithering, FXAA and contrast-adaptive sharpening in a last pass at the
+  size of the canvas.

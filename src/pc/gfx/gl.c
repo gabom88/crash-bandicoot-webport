@@ -98,6 +98,43 @@ static double web_resume_time = 0;
 /* sizes of the textures, for the smoothing filter (texture ids are small) */
 #define GL_TEX_DIMS 8192
 static uint16_t gl_tex_dims[GL_TEX_DIMS][2];
+static uint8_t gl_tex_up[GL_TEX_DIMS]; /* upscale factor of the texture */
+static int gl_hd_textures = 1; /* textures are being made upscaled */
+static float gl_fog_rgb[3] = { 0, 0, 0 }; /* haze (sky) color, see GLSetSceneUniforms */
+static float gl_tint[3] = { 1, 1, 1 };
+
+/* Scale2x: each texel becomes 2x2, taking the color of a neighbour where
+   two neighbours agree along an edge, which keeps edges sharp and diagonal
+   where plain enlarging makes steps. Pixels outside the image repeat the
+   border ones. */
+static uint32_t *GLScale2x(const uint32_t *src, int w, int h) {
+  uint32_t *dst, B, D, E, F, H;
+  int x, y, w2;
+
+  dst = malloc((size_t)w*h*16);
+  if (!dst) { return 0; }
+  w2 = w*2;
+  for (y=0;y<h;y++) {
+    for (x=0;x<w;x++) {
+      E = src[y*w+x];
+      B = src[(y>0?y-1:y)*w+x];
+      H = src[(y<h-1?y+1:y)*w+x];
+      D = src[y*w+(x>0?x-1:x)];
+      F = src[y*w+(x<w-1?x+1:x)];
+      if (B != H && D != F) {
+        dst[(2*y)*w2+2*x]     = D == B ? D : E;
+        dst[(2*y)*w2+2*x+1]   = B == F ? F : E;
+        dst[(2*y+1)*w2+2*x]   = D == H ? D : E;
+        dst[(2*y+1)*w2+2*x+1] = H == F ? F : E;
+      }
+      else {
+        dst[(2*y)*w2+2*x] = dst[(2*y)*w2+2*x+1] = E;
+        dst[(2*y+1)*w2+2*x] = dst[(2*y+1)*w2+2*x+1] = E;
+      }
+    }
+  }
+  return dst;
+}
 #endif
 
 int GLCreateTexture(dim2 dim, uint8_t *buf) {
@@ -124,6 +161,46 @@ void GLDeleteTexture(int texid) {
   glDeleteTextures(1, &gl_texid);
 }
 
+void GLUpdateTexture(int texid, rect2 rect, uint8_t *buf);
+#ifdef __EMSCRIPTEN__
+/* the level's textures (tex.c), upscaled when ENH_HDTEX is on */
+static int GLCreateTextureHD(dim2 dim, uint8_t *buf) {
+  uint32_t *up;
+  dim2 d2;
+  int texid;
+
+  if (!gl_hd_textures || !buf || dim.w > 2048 || dim.h > 2048) { return GLCreateTexture(dim, buf); }
+  up = GLScale2x((uint32_t*)buf, dim.w, dim.h);
+  if (!up) { return GLCreateTexture(dim, buf); }
+  d2.w = dim.w*2; d2.h = dim.h*2;
+  texid = GLCreateTexture(d2, (uint8_t*)up);
+  free(up);
+  if (texid < GL_TEX_DIMS) { gl_tex_up[texid] = 2; }
+  return texid;
+}
+
+static void GLUpdateTextureHD(int texid, rect2 rect, uint8_t *buf) {
+  uint32_t *up;
+
+  if (texid <= 0 || texid >= GL_TEX_DIMS || gl_tex_up[texid] != 2) { GLUpdateTexture(texid, rect, buf); return; }
+  up = GLScale2x((uint32_t*)buf, rect.w, rect.h);
+  if (!up) { return; }
+  glBindTexture(GL_TEXTURE_2D, texid);
+  glTexSubImage2D(GL_TEXTURE_2D, 0, rect.x*2, rect.y*2, rect.w*2, rect.h*2,
+    GL_RGBA, GL_UNSIGNED_BYTE, up);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  free(up);
+}
+
+static void GLDeleteTextureHD(int texid) {
+  if (texid > 0 && texid < GL_TEX_DIMS) { gl_tex_up[texid] = 0; }
+  GLDeleteTexture(texid);
+}
+#define GL_TEX_CALLBACKS GLCreateTextureHD, GLDeleteTextureHD, GLUpdateTextureHD
+#else
+#define GL_TEX_CALLBACKS GLCreateTexture, GLDeleteTexture, GLUpdateTexture
+#endif
+
 void GLUpdateTexture(int texid, rect2 rect, uint8_t *buf) {
   glBindTexture(GL_TEXTURE_2D, texid);
   glTexSubImage2D(GL_TEXTURE_2D, 0, rect.x, rect.y, rect.w, rect.h,
@@ -138,6 +215,7 @@ typedef struct {
   float u, v;
   float w;          /* depth, for perspective-correct texturing */
   float box[4];     /* texture region of the triangle (smoothing filter) */
+  float kind;       /* 1 = water, 2 = sky (no haze), 3 = both */
 } gl_vertex;
 
 #define GL_BATCH_MAX 3072 /* vertices per draw call */
@@ -148,6 +226,9 @@ static const char *vs_src =
   "attribute vec2 a_uv;\n"
   "attribute float a_w;\n"
   "attribute vec4 a_box;\n"
+  "attribute float a_kind;\n"
+  "varying float v_kind;\n"
+  "varying float v_depth;\n"
   "uniform vec2 u_scale;\n"
   "uniform vec2 u_offset;\n"
   "varying vec4 v_color;\n"
@@ -157,6 +238,8 @@ static const char *vs_src =
   "  v_color = a_color;\n"
   "  v_uv = a_uv;\n"
   "  v_box = a_box;\n"
+  "  v_kind = a_kind;\n"
+  "  v_depth = a_w * 256.0;\n"
   /* a vertex at depth w: the GPU divides by w again, interpolating the
      texture coordinates with perspective instead of linearly */
   "  gl_Position = vec4((a_pos - u_offset) * u_scale * a_w, 0.0, a_w);\n"
@@ -179,9 +262,17 @@ static const char *fs_src =
   "uniform float u_texscale;\n"
   "uniform float u_filter;\n"
   "uniform vec2 u_texsize;\n"
+  "uniform float u_up;\n"
+  "uniform vec4 u_fog;\n"      /* rgb, strength */
+  "uniform vec2 u_fogrange;\n" /* depth where the haze starts and is full */
+  "uniform float u_blendadd;\n" /* additive or subtractive blending: haze fades it */
+  "uniform float u_time;\n"
+  "uniform float u_water;\n"
   "varying vec4 v_color;\n"
   "varying vec2 v_uv;\n"
   "varying vec4 v_box;\n"
+  "varying float v_kind;\n"
+  "varying float v_depth;\n"
   "vec4 tx(vec2 p) { return texture2D(u_tex, p / u_texsize); }\n"
   "void main() {\n"
   "  vec4 c = v_color;\n"
@@ -190,7 +281,7 @@ static const char *fs_src =
   "    if (u_filter > 0.0) {\n"
   "      vec2 p = v_uv * u_texsize - 0.5;\n"
   "      vec2 lo = v_box.xy * u_texsize + 0.5;\n"
-  "      vec2 hi = max(lo, v_box.zw * u_texsize + 0.5);\n"
+  "      vec2 hi = max(lo, v_box.zw * u_texsize + u_up - 0.5);\n"
   "      vec2 f = fract(p);\n"
   "      vec2 b0 = clamp(floor(p) + 0.5, lo, hi);\n"
   "      vec2 b1 = clamp(floor(p) + 1.5, lo, hi);\n"
@@ -206,11 +297,24 @@ static const char *fs_src =
   "    }\n"
   "    c = vec4(min(t.rgb * c.rgb * u_texscale, 1.0), t.a * c.a);\n"
   "  }\n"
+  /* water: moving glints and a little of the sky's color */
+  "  if (u_water > 0.0 && (v_kind == 1.0 || v_kind == 3.0)) {\n"
+  "    vec2 q = gl_FragCoord.xy / 16.0;\n"
+  "    float s = sin(q.x * 0.9 + u_time * 1.7 + sin(q.y * 0.7 + u_time)) * sin(q.y * 1.3 - u_time * 1.3 + sin(q.x * 0.5));\n"
+  "    float g = pow(max(s, 0.0), 5.0);\n"
+  "    c.rgb = mix(c.rgb, u_fog.rgb, 0.12) + g * 0.22;\n"
+  "  }\n"
+  /* distance haze, not on the sky */
+  "  if (u_fog.a > 0.0 && v_kind < 2.0) {\n"
+  "    float f = smoothstep(u_fogrange.x, u_fogrange.y, v_depth) * u_fog.a;\n"
+  "    c.rgb = u_blendadd > 0.0 ? c.rgb * (1.0 - f) : mix(c.rgb, u_fog.rgb, f);\n"
+  "  }\n"
   "  gl_FragColor = c;\n"
   "}\n";
 
 static GLuint gl_prog = 0, gl_vbo = 0;
 static GLint gl_u_scale, gl_u_offset, gl_u_tex, gl_u_texscale, gl_u_filter, gl_u_texsize;
+static GLint gl_u_up, gl_u_fog, gl_u_fogrange, gl_u_blendadd, gl_u_time, gl_u_water;
 static gl_vertex gl_batch[GL_BATCH_MAX];
 static int gl_batch_count = 0;
 
@@ -245,6 +349,7 @@ static void GLInitProgram() {
   glBindAttribLocation(gl_prog, 2, "a_uv");
   glBindAttribLocation(gl_prog, 3, "a_w");
   glBindAttribLocation(gl_prog, 4, "a_box");
+  glBindAttribLocation(gl_prog, 5, "a_kind");
   glLinkProgram(gl_prog);
   glGetProgramiv(gl_prog, GL_LINK_STATUS, &ok);
   if (!ok) {
@@ -258,6 +363,15 @@ static void GLInitProgram() {
   gl_u_texscale = glGetUniformLocation(gl_prog, "u_texscale");
   gl_u_filter = glGetUniformLocation(gl_prog, "u_filter");
   gl_u_texsize = glGetUniformLocation(gl_prog, "u_texsize");
+  gl_u_up = glGetUniformLocation(gl_prog, "u_up");
+  gl_u_fog = glGetUniformLocation(gl_prog, "u_fog");
+  gl_u_fogrange = glGetUniformLocation(gl_prog, "u_fogrange");
+  gl_u_blendadd = glGetUniformLocation(gl_prog, "u_blendadd");
+  gl_u_time = glGetUniformLocation(gl_prog, "u_time");
+  gl_u_water = glGetUniformLocation(gl_prog, "u_water");
+  glUniform1f(gl_u_up, 1.0f);
+  glUniform4f(gl_u_fog, 0, 0, 0, 0);
+  glUniform2f(gl_u_fogrange, 1e9f, 2e9f);
   glUniform1f(gl_u_filter, 0.0f);
   glUniform2f(gl_u_texsize, 256.0f, 128.0f);
   glUniform1i(gl_u_tex, 0);
@@ -270,6 +384,8 @@ static void GLInitProgram() {
   glEnableVertexAttribArray(2);
   glEnableVertexAttribArray(3);
   glEnableVertexAttribArray(4);
+  glEnableVertexAttribArray(5);
+  glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, kind));
   glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, w));
   glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, box));
   glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(gl_vertex), (void*)offsetof(gl_vertex, x));
@@ -294,6 +410,7 @@ static inline void GLBatchVertex(float x, float y,
   vert->u = u; vert->v = v;
   vert->w = 1.0f;
   vert->box[0] = vert->box[1] = vert->box[2] = vert->box[3] = 0.0f;
+  vert->kind = 0.0f;
 }
 
 /*
@@ -335,8 +452,11 @@ static int web_res = 0;
 static int web_aa = 1;
 static int gl_max_size = 0;
 
+static int gl_hd_pending = -1; /* textures to remake, upscaled (1) or not (0) */
 EMSCRIPTEN_KEEPALIVE void WebSetEnhance(int flags) {
+  int hd = (flags & ENH_HDTEX) != 0;
   enh_flags = flags;
+  if (hd != gl_hd_textures) { gl_hd_pending = hd; }
 }
 
 EMSCRIPTEN_KEEPALIVE void WebSetRender(int res_percent, int antialiasing) {
@@ -352,9 +472,14 @@ static const char *present_fs_src =
   "precision mediump float;\n"
   "uniform sampler2D u_tex;\n"
   "uniform sampler2D u_bloom;\n"
+  "uniform sampler2D u_rays;\n"
   "uniform vec2 u_spread;\n"
   "uniform float u_fx;\n"
+  "uniform float u_raysk;\n"
+  "uniform float u_dither;\n"
+  "uniform vec3 u_tint;\n"
   "varying vec2 v_uv;\n"
+  "float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n"
   "void main() {\n"
   "  vec4 c = texture2D(u_tex, v_uv + vec2(-u_spread.x, -u_spread.y))\n"
   "         + texture2D(u_tex, v_uv + vec2( u_spread.x, -u_spread.y))\n"
@@ -369,6 +494,10 @@ static const char *present_fs_src =
   "    vec2 d = v_uv - 0.5;\n"
   "    col *= 1.0 - 0.28 * dot(d, d);\n"
   "  }\n"
+  "  if (u_raysk > 0.0) col += texture2D(u_rays, v_uv).rgb * u_raysk;\n"
+  "  col *= u_tint;\n"
+  /* dithering: a third of a step of noise hides the steps of 8-bit color */
+  "  if (u_dither > 0.0) col += (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 0.37) - 1.0) / 255.0;\n"
   "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n"
   "}\n";
 
@@ -402,6 +531,79 @@ static const char *blur_fs_src =
   "  gl_FragColor = vec4(c, 1.0);\n"
   "}\n";
 
+/* light shafts: the bright parts of the picture smeared toward a light
+   above the top of the screen; only what comes from the upper part counts */
+static const char *rays_fs_src =
+  "precision mediump float;\n"
+  "uniform sampler2D u_tex;\n"
+  "varying vec2 v_uv;\n"
+  "void main() {\n"
+  "  vec2 light = vec2(0.5, 1.25);\n"
+  "  vec2 d = (light - v_uv) / 24.0;\n"
+  "  vec2 p = v_uv;\n"
+  "  vec3 sum = vec3(0.0);\n"
+  "  float w = 1.0;\n"
+  "  for (int i = 0; i < 24; i++) {\n"
+  "    p += d;\n"
+  "    sum += texture2D(u_tex, p).rgb * w * smoothstep(0.45, 0.9, p.y);\n"
+  "    w *= 0.93;\n"
+  "  }\n"
+  "  gl_FragColor = vec4(sum / 10.0, 1.0);\n"
+  "}\n";
+
+/* last step, at the size of the canvas: FXAA (edges that are still stepped
+   are blended along their direction), then contrast-adaptive sharpening
+   away from edges, then dithering */
+static const char *final_fs_src =
+  "precision mediump float;\n"
+  "uniform sampler2D u_tex;\n"
+  "uniform vec2 u_px;\n"
+  "uniform float u_fxaa;\n"
+  "uniform float u_sharp;\n"
+  "uniform float u_dither;\n"
+  "varying vec2 v_uv;\n"
+  "float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n"
+  "float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n"
+  "vec3 tx(vec2 o) { return texture2D(u_tex, v_uv + o * u_px).rgb; }\n"
+  "void main() {\n"
+  "  vec3 m = tx(vec2(0.0));\n"
+  "  vec3 nw = tx(vec2(-1.0, 1.0)), ne = tx(vec2(1.0, 1.0));\n"
+  "  vec3 sw = tx(vec2(-1.0, -1.0)), se = tx(vec2(1.0, -1.0));\n"
+  "  float lm = luma(m), lnw = luma(nw), lne = luma(ne), lsw = luma(sw), lse = luma(se);\n"
+  "  float lmin = min(lm, min(min(lnw, lne), min(lsw, lse)));\n"
+  "  float lmax = max(lm, max(max(lnw, lne), max(lsw, lse)));\n"
+  "  vec3 col = m;\n"
+  "  if (u_fxaa > 0.0 && lmax - lmin > max(0.04, lmax * 0.12)) {\n"
+  "    vec2 dir = vec2(-((lnw + lne) - (lsw + lse)), (lnw + lsw) - (lne + lse));\n"
+  "    float red = max((lnw + lne + lsw + lse) * 0.03125, 1.0 / 128.0);\n"
+  "    float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);\n"
+  "    dir = clamp(dir * rcp, -8.0, 8.0);\n"
+  "    vec3 a = 0.5 * (tx(dir * (1.0/3.0 - 0.5)) + tx(dir * (2.0/3.0 - 0.5)));\n"
+  "    vec3 b = a * 0.5 + 0.25 * (tx(dir * -0.5) + tx(dir * 0.5));\n"
+  "    float lb = luma(b);\n"
+  "    col = (lb < lmin || lb > lmax) ? a : b;\n"
+  "  }\n"
+  "  if (u_sharp > 0.0) {\n"
+  "    vec3 n = tx(vec2(0.0, 1.0)), s = tx(vec2(0.0, -1.0));\n"
+  "    vec3 e = tx(vec2(1.0, 0.0)), w = tx(vec2(-1.0, 0.0));\n"
+  "    vec3 mn = min(m, min(min(n, s), min(e, w)));\n"
+  "    vec3 mx = max(m, max(max(n, s), max(e, w)));\n"
+  "    vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0));\n"
+  "    vec3 wt = -amp * 0.16 * u_sharp;\n"
+  "    vec3 sharp = (col + wt * (n + s + e + w)) / (1.0 + 4.0 * wt);\n"
+  "    float edge = smoothstep(0.08, 0.25, lmax - lmin);\n"
+  "    col = mix(sharp, col, u_fxaa > 0.0 ? edge : 0.0);\n"
+  "  }\n"
+  "  if (u_dither > 0.0) col += (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 0.37) - 1.0) / 255.0;\n"
+  "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n"
+  "}\n";
+
+static GLuint gl_rays_prog = 0, gl_final_prog = 0;
+static GLint gl_present_u_raysk, gl_present_u_dither, gl_present_u_tint;
+static GLint gl_final_u_px, gl_final_u_fxaa, gl_final_u_sharp, gl_final_u_dither;
+static GLuint gl_rays_fbo = 0, gl_rays_tex = 0, gl_out_fbo = 0, gl_out_tex = 0;
+static int gl_rays_w = 0, gl_rays_h = 0, gl_out_w = 0, gl_out_h = 0;
+
 static GLuint gl_present_prog = 0, gl_bright_prog = 0, gl_blur_prog = 0;
 static GLint gl_present_u_spread, gl_present_u_fx, gl_bright_u_spread, gl_blur_u_spread;
 static GLuint gl_bloom_fbo[2] = { 0, 0 }, gl_bloom_tex[2] = { 0, 0 };
@@ -422,6 +624,7 @@ static GLuint GLMakeProgram(const char *fs_text, const char *name) {
   glBindAttribLocation(prog, 2, "a_uv");
   glBindAttribLocation(prog, 3, "a_w");
   glBindAttribLocation(prog, 4, "a_box");
+  glBindAttribLocation(prog, 5, "a_kind");
   glLinkProgram(prog);
   glGetProgramiv(prog, GL_LINK_STATUS, &ok);
   if (!ok) {
@@ -440,6 +643,17 @@ static void GLInitPresentProgram() {
   glUniform1i(glGetUniformLocation(gl_present_prog, "u_bloom"), 1);
   gl_present_u_spread = glGetUniformLocation(gl_present_prog, "u_spread");
   gl_present_u_fx = glGetUniformLocation(gl_present_prog, "u_fx");
+  glUniform1i(glGetUniformLocation(gl_present_prog, "u_rays"), 2);
+  gl_present_u_raysk = glGetUniformLocation(gl_present_prog, "u_raysk");
+  gl_present_u_dither = glGetUniformLocation(gl_present_prog, "u_dither");
+  gl_present_u_tint = glGetUniformLocation(gl_present_prog, "u_tint");
+  glUniform3f(gl_present_u_tint, 1, 1, 1);
+  gl_rays_prog = GLMakeProgram(rays_fs_src, "rays");
+  gl_final_prog = GLMakeProgram(final_fs_src, "final");
+  gl_final_u_px = glGetUniformLocation(gl_final_prog, "u_px");
+  gl_final_u_fxaa = glGetUniformLocation(gl_final_prog, "u_fxaa");
+  gl_final_u_sharp = glGetUniformLocation(gl_final_prog, "u_sharp");
+  gl_final_u_dither = glGetUniformLocation(gl_final_prog, "u_dither");
   gl_bright_prog = GLMakeProgram(bright_fs_src, "bloom");
   gl_bright_u_spread = glGetUniformLocation(gl_bright_prog, "u_spread");
   gl_blur_prog = GLMakeProgram(blur_fs_src, "blur");
@@ -575,10 +789,12 @@ static void GLBindTarget() {
 }
 
 /* copies a finished frame (texture tex, the size of the offscreen target)
-   to the canvas */
+   to the canvas, through the post-processing steps that are on:
+   bloom (and light shafts) -> composite with grading, tint and dithering
+   -> [at canvas size: FXAA and sharpening] */
 static void GLPresentTex(GLuint tex) {
   float rx, ry;
-  int cw, ch, filter, fx;
+  int cw, ch, filter, fx, rays, final, tint, dither;
 
   if (!gl_fbo) { return; }
   if (emscripten_get_canvas_element_size("#canvas", &cw, &ch) != EMSCRIPTEN_RESULT_SUCCESS
@@ -588,14 +804,40 @@ static void GLPresentTex(GLuint tex) {
   }
   glDisable(GL_BLEND);
   fx = (enh_flags & ENH_POSTFX) != 0;
-  if (fx) { GLBloom(tex, gl_fbo_w, gl_fbo_h); }
+  rays = (enh_flags & ENH_RAYS) && gl_fog_rgb[0] + gl_fog_rgb[1] + gl_fog_rgb[2] > 0.6f;
+  final = (enh_flags & (ENH_FXAA | ENH_SHARPEN)) != 0;
+  tint = (enh_flags & ENH_TINT) != 0;
+  dither = (enh_flags & ENH_DITHER) != 0;
+  if (fx || rays) { GLBloom(tex, gl_fbo_w, gl_fbo_h); }
+  if (rays) {
+    if (gl_rays_w != gl_bloom_w || gl_rays_h != gl_bloom_h) {
+      GLMakeTarget(&gl_rays_fbo, &gl_rays_tex, gl_bloom_w, gl_bloom_h, GL_LINEAR);
+      gl_rays_w = gl_bloom_w; gl_rays_h = gl_bloom_h;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, gl_rays_fbo);
+    glViewport(0, 0, gl_bloom_w, gl_bloom_h);
+    glUseProgram(gl_rays_prog);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, gl_bloom_tex[0]);
+    GLFullQuad();
+  }
+  if (final && (gl_out_w != cw || gl_out_h != ch)) {
+    GLMakeTarget(&gl_out_fbo, &gl_out_tex, cw, ch, GL_NEAREST);
+    gl_out_w = cw; gl_out_h = ch;
+  }
   /* target pixels per canvas pixel */
   rx = (float)gl_fbo_w / cw;
   ry = (float)gl_fbo_h / ch;
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, final ? gl_out_fbo : 0);
   glViewport(0, 0, cw, ch);
   glUseProgram(gl_present_prog);
   glUniform1f(gl_present_u_fx, fx ? 1.0f : 0.0f);
+  glUniform1f(gl_present_u_raysk, rays ? 0.22f : 0.0f);
+  glUniform1f(gl_present_u_dither, (dither && !final) ? 1.0f : 0.0f);
+  if (tint) { glUniform3f(gl_present_u_tint, gl_tint[0], gl_tint[1], gl_tint[2]); }
+  else { glUniform3f(gl_present_u_tint, 1, 1, 1); }
+  glActiveTexture(GL_TEXTURE2);
+  glBindTexture(GL_TEXTURE_2D, rays ? gl_rays_tex : 0);
   glActiveTexture(GL_TEXTURE1);
   glBindTexture(GL_TEXTURE_2D, fx ? gl_bloom_tex[0] : 0);
   glActiveTexture(GL_TEXTURE0);
@@ -611,6 +853,18 @@ static void GLPresentTex(GLuint tex) {
     rx > 1.0f ? (rx*0.25f)/gl_fbo_w : 0.0f,
     ry > 1.0f ? (ry*0.25f)/gl_fbo_h : 0.0f);
   GLFullQuad();
+  if (final) {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glUseProgram(gl_final_prog);
+    glBindTexture(GL_TEXTURE_2D, gl_out_tex);
+    glUniform2f(gl_final_u_px, 1.0f/cw, 1.0f/ch);
+    glUniform1f(gl_final_u_fxaa, (enh_flags & ENH_FXAA) ? 1.0f : 0.0f);
+    glUniform1f(gl_final_u_sharp, (enh_flags & ENH_SHARPEN) ? 1.0f : 0.0f);
+    glUniform1f(gl_final_u_dither, dither ? 1.0f : 0.0f);
+    GLFullQuad();
+  }
+  glActiveTexture(GL_TEXTURE2);
+  glBindTexture(GL_TEXTURE_2D, 0);
   glActiveTexture(GL_TEXTURE1);
   glBindTexture(GL_TEXTURE_2D, 0);
   glActiveTexture(GL_TEXTURE0);
@@ -660,7 +914,12 @@ EMSCRIPTEN_KEEPALIVE int WebGLIds(int32_t *buf, int set) {
     &gl_u_filter, &gl_u_texsize, (int32_t*)&gl_bright_prog, (int32_t*)&gl_blur_prog, &gl_present_u_fx,
     &gl_bright_u_spread, &gl_blur_u_spread, (int32_t*)&gl_bloom_fbo[0], (int32_t*)&gl_bloom_fbo[1],
     (int32_t*)&gl_bloom_tex[0], (int32_t*)&gl_bloom_tex[1], &gl_bloom_w, &gl_bloom_h,
-    (int32_t*)&gl_mid_fbo, (int32_t*)&gl_mid_tex, &gl_mid_w, &gl_mid_h };
+    (int32_t*)&gl_mid_fbo, (int32_t*)&gl_mid_tex, &gl_mid_w, &gl_mid_h,
+    &gl_u_up, &gl_u_fog, &gl_u_fogrange, &gl_u_blendadd, &gl_u_time, &gl_u_water,
+    (int32_t*)&gl_rays_prog, (int32_t*)&gl_final_prog, &gl_present_u_raysk, &gl_present_u_dither,
+    &gl_present_u_tint, &gl_final_u_px, &gl_final_u_fxaa, &gl_final_u_sharp, &gl_final_u_dither,
+    (int32_t*)&gl_rays_fbo, (int32_t*)&gl_rays_tex, (int32_t*)&gl_out_fbo, (int32_t*)&gl_out_tex,
+    &gl_rays_w, &gl_rays_h, &gl_out_w, &gl_out_h };
   int i, n = sizeof(v)/sizeof(v[0]);
   for (i=0;i<n;i++) { if (set) { *v[i] = buf[i]; } else { buf[i] = *v[i]; } }
   if (set) { web_credit_dirty = 1; }
@@ -789,7 +1048,7 @@ int GLInit(gl_callbacks *_callbacks) {
   GLInitProgram();
   GLBindTarget();
 #endif
-  TexturesInit(GLCreateTexture, GLDeleteTexture, GLUpdateTexture);
+  TexturesInit(GL_TEX_CALLBACKS);
   textures_inited=1;
   screen.x = -256;
   screen.y = -120;
@@ -818,7 +1077,7 @@ int GLKill() {
 
 int GLSetupPrims() {
   if (!textures_inited) {
-    TexturesInit(GLCreateTexture, GLDeleteTexture, GLUpdateTexture);
+    TexturesInit(GL_TEX_CALLBACKS);
     textures_inited=1;
   }
   if (!context.prims_head) // not in orig
@@ -1017,6 +1276,41 @@ static int GLTriVerts(poly3i *poly, gl_tri_ext *e, float *xs, float *ys, float *
   return 1;
 }
 
+/* Haze color and range, the per-level tint and the time, from the zone.
+   The haze takes the color of the sky (the top fill color) where the level
+   has one, else the zone's far color. Zones that already have the game's
+   own fog, or are dark, get no extra haze. */
+static void GLSetSceneUniforms() {
+  zone_header *header;
+  float range, mx, amount;
+  rgb8 c;
+
+  if (!cur_zone) { return; }
+  header = (zone_header*)cur_zone->items[0];
+  if (cur_display_flags & 0x2000) { c = vram_fill_color; }
+  else { c = header->far_color; }
+  gl_fog_rgb[0] = c.r/255.0f; gl_fog_rgb[1] = c.g/255.0f; gl_fog_rgb[2] = c.b/255.0f;
+  range = (float)(header->visibility_depth >> 8);
+  if (range <= 0) { range = 12000.0f; }
+  amount = 0.4f;
+  if (header->flags & (ZONE_FLAG_FOG | ZONE_FLAG_DARK2 | ZONE_FLAG_LIGHTNING)) { amount = 0; }
+  if (!(enh_flags & ENH_FOG) || !(enh_flags & ENH_PERSP)) { amount = 0; }
+  glUniform4f(gl_u_fog, gl_fog_rgb[0], gl_fog_rgb[1], gl_fog_rgb[2], amount);
+  glUniform2f(gl_u_fogrange, range*0.4f, range*1.05f);
+  glUniform1f(gl_u_time, (float)(emscripten_get_now() / 1000.0));
+  glUniform1f(gl_u_water, (enh_flags & ENH_WATER) ? 1.0f : 0.0f);
+  /* tint: a touch of the sky color; dark places a little colder */
+  mx = gl_fog_rgb[0]; if (gl_fog_rgb[1] > mx) { mx = gl_fog_rgb[1]; } if (gl_fog_rgb[2] > mx) { mx = gl_fog_rgb[2]; }
+  if (header->flags & (ZONE_FLAG_DARK2 | ZONE_FLAG_LIGHTNING | ZONE_FLAG_FOG) || mx < 0.15f) {
+    gl_tint[0] = 0.94f; gl_tint[1] = 0.98f; gl_tint[2] = 1.07f;
+  }
+  else {
+    gl_tint[0] = 0.92f + 0.08f*gl_fog_rgb[0]/mx + 0.03f;
+    gl_tint[1] = 0.92f + 0.08f*gl_fog_rgb[1]/mx + 0.03f;
+    gl_tint[2] = 0.92f + 0.08f*gl_fog_rgb[2]/mx + 0.03f;
+  }
+}
+
 void GLDrawPrims(void *data, int count) {
   static const int line_idxs[6] = { 0, 1, 1, 2, 2, 0 };
   poly3i *poly;
@@ -1030,6 +1324,8 @@ void GLDrawPrims(void *data, int count) {
   glActiveTexture(GL_TEXTURE0);
   glUniform1f(gl_u_texscale, 0.0f);
   glUniform1f(gl_u_filter, (enh_flags & ENH_FILTER) ? 1.0f : 0.0f);
+  glUniform1f(gl_u_blendadd, 0.0f);
+  GLSetSceneUniforms();
   glEnable(GL_BLEND);
   for (i=0;i<count;i++,poly++) {
     float xs[3], ys[3], ws[3], box[4];
@@ -1049,10 +1345,11 @@ void GLDrawPrims(void *data, int count) {
      || gl_batch_count + vert_count > GL_BATCH_MAX)
       GLBatchFlush(mode);
     mode = poly_mode;
-    if (poly->flags != flags) {
-      if (poly->flags == 2) { glBlendEquation(GL_FUNC_REVERSE_SUBTRACT); }
-      else if (flags == 2)  { glBlendEquation(GL_FUNC_ADD); }
-      switch (poly->flags) {
+    /* the low two bits are the blending; above them, marks (soft.c) */
+    if ((poly->flags & 3) != (flags & 3)) {
+      if ((poly->flags & 3) == 2) { glBlendEquation(GL_FUNC_REVERSE_SUBTRACT); }
+      else if ((flags & 3) == 2)  { glBlendEquation(GL_FUNC_ADD); }
+      switch (poly->flags & 3) {
       case 0:
       case 3:
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1064,15 +1361,18 @@ void GLDrawPrims(void *data, int count) {
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
         break;
       }
-      flags = poly->flags;
+      glUniform1f(gl_u_blendadd, ((poly->flags & 3) == 1 || (poly->flags & 3) == 2) ? 1.0f : 0.0f);
     }
+    flags = poly->flags;
     if (poly->texid != texid) {
       if (poly->texid == -1) { glUniform1f(gl_u_texscale, 0.0f); }
       else {
         if (texid == -1) { glUniform1f(gl_u_texscale, 2.0f); }
         glBindTexture(GL_TEXTURE_2D, poly->texid);
-        if (poly->texid > 0 && poly->texid < GL_TEX_DIMS && gl_tex_dims[poly->texid][0])
+        if (poly->texid > 0 && poly->texid < GL_TEX_DIMS && gl_tex_dims[poly->texid][0]) {
           glUniform2f(gl_u_texsize, gl_tex_dims[poly->texid][0], gl_tex_dims[poly->texid][1]);
+          glUniform1f(gl_u_up, gl_tex_up[poly->texid] ? gl_tex_up[poly->texid] : 1.0f);
+        }
       }
       texid = poly->texid;
     }
@@ -1094,10 +1394,14 @@ void GLDrawPrims(void *data, int count) {
       vert = &gl_batch[gl_batch_count-1];
       if (exact) { vert->w = ws[idx]; }
       vert->box[0] = box[0]; vert->box[1] = box[1]; vert->box[2] = box[2]; vert->box[3] = box[3];
+      vert->kind = (float)(((poly->flags & 0x10) ? 1 : 0) | ((poly->flags & 0x20) ? 2 : 0));
     }
   }
   GLBatchFlush(mode);
   glDisable(GL_BLEND);
+  glUniform1f(gl_u_blendadd, 0.0f);
+  glUniform4f(gl_u_fog, 0, 0, 0, 0);
+  glUniform1f(gl_u_water, 0.0f);
   glUniform1f(gl_u_filter, 0.0f);
   glUniform1f(gl_u_texscale, 0.0f);
   glBindTexture(GL_TEXTURE_2D, 0);
@@ -1487,6 +1791,14 @@ void GLUpdate() {
   elapsed_since = ticks_elapsed - context.draw_stamp; /* time elapsed between draws */
   context.draw_stamp = ticks_elapsed;
   context.ticks_per_frame = GLRoundTicks(elapsed_since); /* record rounded tick count */
+#ifdef C1_GLES2
+  if (gl_hd_pending >= 0) { /* remade from the texture pages, as after a load */
+    gl_hd_textures = gl_hd_pending;
+    gl_hd_pending = -1;
+    TexturesReset();
+    gl_tris_count = -1;
+  }
+#endif
   TexturesUpdate();
   if (ns.draw_skip_counter > 0)
     ns.draw_skip_counter--;
@@ -1558,6 +1870,9 @@ EMSCRIPTEN_KEEPALIVE int32_t *WebDebugInfo() {
   web_debug[8] = fruit_count >> 8;
   web_debug[9] = box_count >> 8;
   web_debug[16] = WebTitleState();
+  { extern float enh_last_max_w; zone_header *zh = cur_zone ? (zone_header*)cur_zone->items[0] : 0;
+    web_debug[20] = zh ? zh->visibility_depth : 0; web_debug[21] = (int32_t)enh_last_max_w;
+    web_debug[22] = zh ? zh->water_y : 0; web_debug[23] = zh ? zh->flags : 0; }
   web_debug[17] = web_max_bounds;
   web_debug[18] = web_max_results;
   web_debug[10] = crash != 0;

@@ -303,6 +303,9 @@ void CoreLoop(lid_t lid) {
     if (draw_objbounds)
       SwTransformObjectBounds(object_bounds, object_bound_count, ot, GLGetPrimsTail());
 #endif
+#ifdef __EMSCRIPTEN__
+    { extern void WebSoftShadow(void *ot); WebSoftShadow(ot); }
+#endif
 #ifndef PSX
     GLClear();
 #endif

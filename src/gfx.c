@@ -1973,3 +1973,78 @@ int __fastcall sub_8001A850(int op, uint8_t *icon, int idx, uint8_t *buf1, uint8
   }
 }
 #endif
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include "pc/gfx/enh.h"
+#include "pc/gfx/pcgfx.h"
+/*
+ * Soft contact shadow under Crash (ENH_SHADOW): a disc on the floor below
+ * him, dark in the middle and fading out to its rim, drawn with the
+ * console's subtractive blending into the ordering table with the objects
+ * (over the floor), just behind Crash. It shrinks and fades as he
+ * rises above the floor.
+ */
+extern gool_object *crash;
+static int32_t web_shadow_floor = 0;
+static gool_object *web_shadow_obj = 0;
+void WebSoftShadow(void *ot) {
+  poly3i *prim;
+  vec u, r_c, r_rim[16], zero;
+  void **prims_tail;
+  rgb8 dark, none;
+  int32_t height, radius, cx, cy, cz, z_idx, far, k;
+  int i, a;
+  static const int16_t cs[16][2] = {
+    {4096,0},{3784,1567},{2896,2896},{1567,3784},{0,4096},{-1567,3784},{-2896,2896},{-3784,1567},
+    {-4096,0},{-3784,-1567},{-2896,-2896},{-1567,-3784},{0,-4096},{1567,-3784},{2896,-2896},{3784,-1567} };
+  if (!(enh_flags & ENH_SHADOW) || !crash || !cur_zone || paused) { return; }
+  if (!(cur_display_flags & GOOL_FLAG_DISPLAY_WORLDS)) { return; }
+  /* the floor: where Crash last stood (the game keeps no floor height
+     for him while he is in the air) */
+  if (crash->status_a & GOOL_FLAG_ON_FLOOR) { web_shadow_floor = crash->trans.y; web_shadow_obj = crash; }
+  if (web_shadow_obj != crash) { return; }
+  height = (crash->trans.y - web_shadow_floor) >> 8;
+  if (height < 0) { height = 0; }
+  if (height > 600) { return; }
+  k = 255 - (height * 255) / 600;           /* fades as Crash rises */
+  radius = 105 - (height * 45) / 600;
+  zero.x = zero.y = zero.z = 0;
+  cx = (crash->trans.x >> 8) - (cam_trans.x >> 8);
+  cy = (web_shadow_floor >> 8) - (cam_trans.y >> 8);
+  cz = (crash->trans.z >> 8) - (cam_trans.z >> 8);
+  u.x = cx; u.y = cy; u.z = cz;
+  if (!SwRotTransPers(&u, &r_c, &zero, &ms_cam_rot, &params.screen, params.screen_proj)) { return; }
+  if (r_c.z < 128) { return; }
+  for (i=0;i<16;i++) {
+    u.x = cx + ((radius * cs[i][0]) >> 12);
+    u.y = cy;
+    u.z = cz + ((radius * cs[i][1]) >> 12);
+    if (!SwRotTransPers(&u, &r_rim[i], &zero, &ms_cam_rot, &params.screen, params.screen_proj)) { return; }
+  }
+  a = (105 * k) / 255;
+  dark.r = dark.g = dark.b = a;
+  none.r = none.g = none.b = 0;
+  far = 0x800 - (screen_proj/2);
+  /* objects are drawn over the level by being placed obj->size further in
+     front; the shadow goes there too, a little behind Crash himself */
+  z_idx = limit(far + (int32_t)crash->size - ((3*r_c.z)/32) - 6, 0, 0x7FF);
+  prims_tail = GLGetPrimsTail();
+  for (i=0;i<16;i++) {
+    prim = (poly3i*)*prims_tail;
+    prim->verts[0] = r_c;
+    prim->verts[1] = r_rim[i];
+    prim->verts[2] = r_rim[(i+1)%16];
+    prim->colors[0] = Rgb8ToA32(dark);
+    prim->colors[1] = Rgb8ToA32(none);
+    prim->colors[2] = Rgb8ToA32(none);
+    prim->uvs[0].x = prim->uvs[0].y = prim->uvs[1].x = prim->uvs[1].y = prim->uvs[2].x = prim->uvs[2].y = 0;
+    prim->texid = -1;
+    prim->flags = 2; /* subtractive */
+    prim->next = ((poly3i**)ot)[z_idx];
+    prim->type = 1; /* after next: they share a word */
+    ((poly3i**)ot)[z_idx] = prim;
+    *prims_tail += sizeof(poly3i);
+  }
+}
+#endif
