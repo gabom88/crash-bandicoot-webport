@@ -773,6 +773,10 @@ static void SwTransformWorldsWide(
         if (y < miny) { miny = y; } if (y > maxy) { maxy = y; }
       }
       if (!ok) { continue; }
+      /* back faces: the listed (visible) polygons all wind one way on
+         screen; those turned away never show in the original either */
+      if ((int64_t)(r_verts[1].x-r_verts[0].x)*(r_verts[2].y-r_verts[0].y)
+        - (int64_t)(r_verts[2].x-r_verts[0].x)*(r_verts[1].y-r_verts[0].y) <= 0) { continue; }
       /* only what reaches into the extra width; the 4:3 middle is the
          list's (anything else there is hidden behind it) */
       inside = minx >= -256 && maxx <= 256;
