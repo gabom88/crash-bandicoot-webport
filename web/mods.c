@@ -1,10 +1,13 @@
 /* Mods of the web port, switched on from the launcher (c1web.js).
  *
  *   infinite lives  - the life counter never drops below 4
- *   aku aku         - Crash starts each life with 1 or 2 masks of protection
+ *   aku aku         - Crash starts each life with 1 or 2 masks of protection,
+ *                     3 (the masks' invincibility, for its usual 7.5 s) or
+ *                     "god" (invincible with 3 masks, always)
  *   run             - holding Square makes Crash run faster (Square no longer
  *                     spins; Circle still does); a jump keeps that speed
  *   double jump     - a second jump in the air, once per jump
+ *   infinite jumps  - Crash can jump again in the air, as often as wanted
  *   far view        - no fog and a farther draw distance
  *
  * The engine calls the hooks below (pad.c, gool.c, gfx.c, main.c); the page
@@ -19,9 +22,12 @@
 extern ns_struct ns;
 
 extern gool_object *crash;
+extern uint32_t frames_elapsed;
 extern pad pads[2];
 
-static int mod_lives, mod_masks, mod_run, mod_double, mod_far;
+static int mod_lives, mod_masks, mod_run, mod_double, mod_far, mod_infjump;
+static int god_masks_done; /* masks 3: invincibility given for this life, back to 2 after */
+#define MASKS_GOD 4
 static int run_held;      /* Square is held (and taken away from the game) */
 static int air_frames;    /* frames since Crash left the ground */
 static int run_jump;      /* the jump started while running */
@@ -29,13 +35,14 @@ static int jump_vel;      /* upward speed of Crash's last normal jump */
 static int double_used;   /* the second jump of this jump is spent */
 static gool_object *seen_crash;
 
-EMSCRIPTEN_KEEPALIVE void WebSetMods(int lives, int masks, int run, int dbl, int far) {
+EMSCRIPTEN_KEEPALIVE void WebSetMods(int lives, int masks, int run, int dbl, int far, int infjump) {
   mod_lives = lives; mod_masks = masks; mod_run = run; mod_double = dbl; mod_far = far;
+  mod_infjump = infjump;
 }
 
 /* counters for the page's display: fruit, lives, boxes, masks, playing? */
 EMSCRIPTEN_KEEPALIVE int *WebModsInfo(void) {
-  static int info[12];
+  static int info[13];
   info[0] = fruit_count >> 8;
   info[1] = life_count >> 8;
   info[2] = box_count >> 8;
@@ -46,6 +53,8 @@ EMSCRIPTEN_KEEPALIVE int *WebModsInfo(void) {
   info[7] = crash ? crash->speed : 0;
   info[8] = air_frames; info[9] = jump_vel; info[10] = double_used;
   info[11] = crash ? (int)crash->state_flags : 0;
+  info[3] = (int)health >> 8;
+  info[12] = crash ? (int)crash->invincibility_state : -1;
   return info;
 }
 
@@ -86,7 +95,7 @@ void WebModsPhysics(gool_object *obj) {
   if (air_frames <= 2 && obj->velocity.y > 0 && !double_used) {
     if (obj->velocity.y > jump_vel || air_frames == 1) { jump_vel = obj->velocity.y; }
   }
-  if (mod_double && !double_used && air_frames > 3 && jump_vel > 0
+  if ((mod_infjump || (mod_double && !double_used)) && air_frames > 3 && jump_vel > 0
     && (pads[0].tapped & PAD_CROSS) && game_state == GAME_STATE_PLAYING) {
     obj->velocity.y = jump_vel;
     double_used = 1;
@@ -100,7 +109,26 @@ void WebModsFrame(void) {
   /* a new Crash (level start, checkpoint, new life): give the masks */
   if (crash && crash != seen_crash) {
     seen_crash = crash;
-    if (mod_masks && (int)health < (mod_masks << 8)) { health = mod_masks << 8; }
+    god_masks_done = 0;
+    if (mod_masks >= 3) {
+      /* the third mask: as when it is collected, invincible for a while */
+      health = 3 << 8;
+      crash->invincibility_state = 3;
+      crash->invincibility_stamp = frames_elapsed;
+    }
+    else if (mod_masks && (int)health < (mod_masks << 8)) { health = mod_masks << 8; }
+  }
+  if (crash && mod_masks == MASKS_GOD) {
+    /* always invincible: the timer is kept from running out */
+    health = 3 << 8;
+    if (crash->invincibility_state == 0 || crash->invincibility_state == 3) {
+      crash->invincibility_state = 3;
+      crash->invincibility_stamp = frames_elapsed;
+    }
+  }
+  else if (crash && mod_masks == 3 && !god_masks_done && crash->invincibility_state != 3) {
+    god_masks_done = 1; /* the invincibility ran out: two masks remain, as in the game */
+    if ((int)health > (2 << 8)) { health = 2 << 8; }
   }
   if (!crash) { seen_crash = 0; }
 }

@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icons/icon-192.png">
 <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="c1web.css?v=20261207-221218">
+<link rel="stylesheet" href="c1web.css?v=20261208-035153">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -140,8 +140,10 @@
               <option value="0" data-short="Off">Off</option>
               <option value="1" data-short="1">1 mask</option>
               <option value="2" data-short="2">2 masks</option>
+              <option value="3" data-short="3">3 masks (invincible for a while)</option>
+              <option value="4" data-short="God">God mode (always invincible)</option>
             </select>
-            <p>Crash begins each life protected by masks.</p>
+            <p>Crash begins each life protected by masks. With 3 he starts invincible, as when the third mask is collected; in God mode he stays invincible.</p>
           </div>
           <div class="mod-item">
             <span class="mod-icon" aria-hidden="true"><svg><use href="#i-run"/></svg></span>
@@ -152,6 +154,11 @@
             <span class="mod-icon" aria-hidden="true"><svg><use href="#i-jump"/></svg></span>
             <label class="switch-row"><span>Double jump</span><input id="mod-double" type="checkbox" role="switch"></label>
             <p>Press ✕ again in the air for a second jump.</p>
+          </div>
+          <div class="mod-item">
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-jump"/></svg></span>
+            <label class="switch-row"><span>Infinite jumps</span><input id="mod-infjump" type="checkbox" role="switch"></label>
+            <p>Press ✕ in the air to jump again, as many times as you like.</p>
           </div>
           <div class="mod-item">
             <span class="mod-icon" aria-hidden="true"><svg><use href="#i-eye"/></svg></span>
@@ -484,13 +491,13 @@
   <button id="link-close" type="button" aria-label="Close">✕</button>
 </div>
 
-<script src="version.js?v=20261207-221218"></script>
-<script src="js/dpad-gemuboy.js?v=20261207-221218"></script>
-<script src="js/touch.js?v=20261207-221218"></script>
-<script src="js/sha256.js?v=20261207-221218"></script>
-<script src="js/zippack.js?v=20261207-221218"></script>
-<script src="js/netpack.js?v=20261207-221218"></script>
-<script src="c1web.js?v=20261207-221218"></script>
-<script async src="c1.js?v=20261207-221218"></script>
+<script src="version.js?v=20261208-035153"></script>
+<script src="js/dpad-gemuboy.js?v=20261208-035153"></script>
+<script src="js/touch.js?v=20261208-035153"></script>
+<script src="js/sha256.js?v=20261208-035153"></script>
+<script src="js/zippack.js?v=20261208-035153"></script>
+<script src="js/netpack.js?v=20261208-035153"></script>
+<script src="c1web.js?v=20261208-035153"></script>
+<script async src="c1.js?v=20261208-035153"></script>
 </body>
 </html>
