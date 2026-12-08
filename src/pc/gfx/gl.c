@@ -270,6 +270,7 @@ static const char *fs_src =
   "uniform float u_water;\n"
   "uniform float u_solid;\n"
   "uniform float u_soft;\n"
+  "uniform vec4 u_vp;\n"
   "varying vec4 v_color;\n"
   "varying vec2 v_uv;\n"
   "varying vec4 v_box;\n"
@@ -315,13 +316,20 @@ static const char *fs_src =
   "  if (u_solid > 0.0 && c.a > 0.01) c.a = max(c.a, u_solid);\n"
   /* rope bridge levels: near-white highlights toned down (the ice planks) */
   "  if (u_soft > 0.0) { float l = dot(c.rgb, vec3(0.3, 0.55, 0.15)); c.rgb -= max(l - 0.6, 0.0) * 0.6; }\n"
+  /* rope bridge levels: the horizon picture fades into white at its sides and lower edge */
+  "  if (u_soft > 0.0 && v_kind >= 2.0) {\n"
+  "    vec2 q = (gl_FragCoord.xy - u_vp.xy) / u_vp.zw;\n"
+  "    float e = 1.0 - smoothstep(0.1, 0.4, min(q.x, 1.0 - q.x));\n"
+  "    float b = 1.0 - smoothstep(0.7, 0.95, q.y);\n"
+  "    c.rgb = mix(c.rgb, vec3(1.0), max(e, b));\n"
+  "  }\n"
   "  if (u_blendadd > 0.0) c.rgb *= c.a;\n"
   "  gl_FragColor = c;\n"
   "}\n";
 
 static GLuint gl_prog = 0, gl_vbo = 0;
 static GLint gl_u_scale, gl_u_offset, gl_u_tex, gl_u_texscale, gl_u_filter, gl_u_texsize;
-static GLint gl_u_solid, gl_u_soft;
+static GLint gl_u_solid, gl_u_soft, gl_u_vp;
 static GLint gl_u_up, gl_u_fog, gl_u_fogrange, gl_u_blendadd, gl_u_time, gl_u_water;
 static gl_vertex gl_batch[GL_BATCH_MAX];
 static int gl_batch_count = 0;
@@ -377,6 +385,7 @@ static void GLInitProgram() {
   gl_u_blendadd = glGetUniformLocation(gl_prog, "u_blendadd");
   gl_u_solid = glGetUniformLocation(gl_prog, "u_solid");
   gl_u_soft = glGetUniformLocation(gl_prog, "u_soft");
+  gl_u_vp = glGetUniformLocation(gl_prog, "u_vp");
   gl_u_time = glGetUniformLocation(gl_prog, "u_time");
   gl_u_water = glGetUniformLocation(gl_prog, "u_water");
   glUniform1f(gl_u_up, 1.0f);
@@ -925,7 +934,7 @@ EMSCRIPTEN_KEEPALIVE int WebGLIds(int32_t *buf, int set) {
     &gl_bright_u_spread, &gl_blur_u_spread, (int32_t*)&gl_bloom_fbo[0], (int32_t*)&gl_bloom_fbo[1],
     (int32_t*)&gl_bloom_tex[0], (int32_t*)&gl_bloom_tex[1], &gl_bloom_w, &gl_bloom_h,
     (int32_t*)&gl_mid_fbo, (int32_t*)&gl_mid_tex, &gl_mid_w, &gl_mid_h,
-    &gl_u_up, &gl_u_fog, &gl_u_fogrange, &gl_u_blendadd, &gl_u_solid, &gl_u_soft, &gl_u_time, &gl_u_water,
+    &gl_u_up, &gl_u_fog, &gl_u_fogrange, &gl_u_blendadd, &gl_u_solid, &gl_u_soft, &gl_u_vp, &gl_u_time, &gl_u_water,
     (int32_t*)&gl_rays_prog, (int32_t*)&gl_final_prog, &gl_present_u_raysk, &gl_present_u_dither,
     &gl_present_u_tint, &gl_final_u_px, &gl_final_u_fxaa, &gl_final_u_sharp, &gl_final_u_dither,
     (int32_t*)&gl_rays_fbo, (int32_t*)&gl_rays_tex, (int32_t*)&gl_out_fbo, (int32_t*)&gl_out_tex,
@@ -1340,6 +1349,7 @@ void GLDrawPrims(void *data, int count) {
   glUniform1f(gl_u_blendadd, 0.0f);
   GLSetSceneUniforms();
   glUniform1f(gl_u_soft, web_nofog ? 1.0f : 0.0f); /* the first primitives are opaque */
+  { GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp); glUniform4f(gl_u_vp, (float)vp[0], (float)vp[1], (float)vp[2], (float)vp[3]); }
   glEnable(GL_BLEND);
   for (i=0;i<count;i++,poly++) {
     float xs[3], ys[3], ws[3], box[4];
