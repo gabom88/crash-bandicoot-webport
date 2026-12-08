@@ -309,6 +309,8 @@ static const char *fs_src =
   "    float f = smoothstep(u_fogrange.x, u_fogrange.y, v_depth) * u_fog.a;\n"
   "    c.rgb = u_blendadd > 0.0 ? c.rgb * (1.0 - f) : mix(c.rgb, u_fog.rgb, f);\n"
   "  }\n"
+  /* additive and subtractive blending ignore alpha: transparent texels add nothing */
+  "  if (u_blendadd > 0.0) c.rgb *= c.a;\n"
   "  gl_FragColor = c;\n"
   "}\n";
 

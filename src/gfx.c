@@ -1,4 +1,5 @@
 #include "globals.h"
+#include "pc/gfx/enh.h"
 #include "ns.h"
 #include "math.h"
 #include "slst.h"
@@ -1564,6 +1565,9 @@ static inline void GfxGetFar(int *far, int *shamt) {
   lid=ns.ldat->lid;
   if (lid == LID_ROADTONOWHERE || lid == LID_THEHIGHROAD) {
     _far=((visibility_depth-(3200*fog_z))>>8)-1600;
+#ifdef __EMSCRIPTEN__
+    if (enh_flags & ENH_FARVIEW) { _far += 2500; } /* thinner mist (see SwFogShader) */
+#endif
     _shamt=header->unknown_b;
     dword_800618B8=_far+2000;
   }

@@ -1002,6 +1002,12 @@ static void SwFogShader(vert_id vert_id, vec *vert, rgb8 *color, sw_transform_st
   if (vert->z > far) { /* transformed z is greater than far value in world tag? */
     /* compute t value for interpolation as distance from far, shifted left by shamt */
     t = (vert->z - far) << shamt; /* 12 bit fractional fixed point */
+    if (t > 0x1000 || t < 0) { t = 0x1000; }
+#ifdef __EMSCRIPTEN__
+    /* extended view: the mist never hides everything (the white fog of the
+       rope bridge levels otherwise swallows the path) */
+    if ((enh_flags & ENH_FARVIEW) && t > 0xA00) { t = 0xA00; }
+#endif
     /* convert integer-valued color components
        to normalized 12 bit fractional fixed point */
     c1.r = ((int32_t)color->r)<<4;
