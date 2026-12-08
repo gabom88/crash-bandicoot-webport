@@ -268,6 +268,7 @@ static const char *fs_src =
   "uniform float u_blendadd;\n" /* additive or subtractive blending: haze fades it */
   "uniform float u_time;\n"
   "uniform float u_water;\n"
+  "uniform float u_solid;\n"
   "varying vec4 v_color;\n"
   "varying vec2 v_uv;\n"
   "varying vec4 v_box;\n"
@@ -310,12 +311,14 @@ static const char *fs_src =
   "    c.rgb = u_blendadd > 0.0 ? c.rgb * (1.0 - f) : mix(c.rgb, u_fog.rgb, f);\n"
   "  }\n"
   /* additive and subtractive blending ignore alpha: transparent texels add nothing */
+  "  if (u_solid > 0.0 && c.a > 0.01) c.a = max(c.a, u_solid);\n"
   "  if (u_blendadd > 0.0) c.rgb *= c.a;\n"
   "  gl_FragColor = c;\n"
   "}\n";
 
 static GLuint gl_prog = 0, gl_vbo = 0;
 static GLint gl_u_scale, gl_u_offset, gl_u_tex, gl_u_texscale, gl_u_filter, gl_u_texsize;
+static GLint gl_u_solid;
 static GLint gl_u_up, gl_u_fog, gl_u_fogrange, gl_u_blendadd, gl_u_time, gl_u_water;
 static gl_vertex gl_batch[GL_BATCH_MAX];
 static int gl_batch_count = 0;
@@ -369,6 +372,7 @@ static void GLInitProgram() {
   gl_u_fog = glGetUniformLocation(gl_prog, "u_fog");
   gl_u_fogrange = glGetUniformLocation(gl_prog, "u_fogrange");
   gl_u_blendadd = glGetUniformLocation(gl_prog, "u_blendadd");
+  gl_u_solid = glGetUniformLocation(gl_prog, "u_solid");
   gl_u_time = glGetUniformLocation(gl_prog, "u_time");
   gl_u_water = glGetUniformLocation(gl_prog, "u_water");
   glUniform1f(gl_u_up, 1.0f);
@@ -917,7 +921,7 @@ EMSCRIPTEN_KEEPALIVE int WebGLIds(int32_t *buf, int set) {
     &gl_bright_u_spread, &gl_blur_u_spread, (int32_t*)&gl_bloom_fbo[0], (int32_t*)&gl_bloom_fbo[1],
     (int32_t*)&gl_bloom_tex[0], (int32_t*)&gl_bloom_tex[1], &gl_bloom_w, &gl_bloom_h,
     (int32_t*)&gl_mid_fbo, (int32_t*)&gl_mid_tex, &gl_mid_w, &gl_mid_h,
-    &gl_u_up, &gl_u_fog, &gl_u_fogrange, &gl_u_blendadd, &gl_u_time, &gl_u_water,
+    &gl_u_up, &gl_u_fog, &gl_u_fogrange, &gl_u_blendadd, &gl_u_solid, &gl_u_time, &gl_u_water,
     (int32_t*)&gl_rays_prog, (int32_t*)&gl_final_prog, &gl_present_u_raysk, &gl_present_u_dither,
     &gl_present_u_tint, &gl_final_u_px, &gl_final_u_fxaa, &gl_final_u_sharp, &gl_final_u_dither,
     (int32_t*)&gl_rays_fbo, (int32_t*)&gl_rays_tex, (int32_t*)&gl_out_fbo, (int32_t*)&gl_out_tex,
@@ -1372,6 +1376,9 @@ void GLDrawPrims(void *data, int count) {
         break;
       }
       glUniform1f(gl_u_blendadd, ((poly->flags & 3) == 1 || (poly->flags & 3) == 2) ? 1.0f : 0.0f);
+      /* rope bridge levels: the see-through ice planks let the white background
+         wash them out; they are drawn mostly solid */
+      glUniform1f(gl_u_solid, (web_nofog && (poly->flags & 3) == 0) ? 0.85f : 0.0f);
     }
     flags = poly->flags;
     if (poly->texid != texid) {
@@ -1410,6 +1417,7 @@ void GLDrawPrims(void *data, int count) {
   GLBatchFlush(mode);
   glDisable(GL_BLEND);
   glUniform1f(gl_u_blendadd, 0.0f);
+  glUniform1f(gl_u_solid, 0.0f);
   glUniform4f(gl_u_fog, 0, 0, 0, 0);
   glUniform1f(gl_u_water, 0.0f);
   glUniform1f(gl_u_filter, 0.0f);
