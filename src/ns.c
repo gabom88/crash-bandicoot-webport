@@ -997,6 +997,7 @@ static page_struct *NSPagePhysical(int pgid, eid_t eid) {
 
   ps = ns.page_map[pgid >> 1];
   if ((int)ps == SUCCESS) { return ps; }
+  if (ISERRORCODE(ps)) { return ps; } /* page not loaded (e.g. outside the level's bounds) */
   if (ps->state == 3)
     NSPageTranslate(ps);
   if (ps->state == 4) {
@@ -1019,6 +1020,8 @@ int NSPageOpen(pgid_t pgid, int flag, int count, eid_t eid) {
             : NSPageVirtual(pgid, eid); /* inlined */
   if ((int)ps == SUCCESS)
     return SUCCESS;
+  if (ISERRORCODE(ps))
+    return 0;
   ps->ref_count += count;
   return ps->ref_count;
 }
@@ -1085,6 +1088,7 @@ page_struct *NSPageStruct(void *en_ref) {
 }
 
 //----- (80015118) --------------------------------------------------------
+static inline nsd_pte *NSProbeSafe(eid_t eid);
 entry *NSOpen(void *en_ref, int flag, int count) {
   entry_ref *ref;
   page_struct* ps;
@@ -1095,8 +1099,16 @@ entry *NSOpen(void *en_ref, int flag, int count) {
 
   ref = (entry_ref*)en_ref;
   if (ref->value == EID_NONE) { return (struct _entry*)ERROR_INVALID_REF; }
-  if (ref->is_eid)
+  if (ref->is_eid) {
+#ifdef __EMSCRIPTEN__
+    /* an entry that is not in this level (reachable only out of bounds) */
+    pte = NSProbeSafe(ref->eid);
+    if (ISERRORCODE(pte)) { return 0; }
+    ref->pte = pte;
+#else
     pte = ref->pte = NSProbe(ref->eid);
+#endif
+  }
   else
     pte = ref->pte;
   if (pte->pgid & 1) { /* unresolved page? */
