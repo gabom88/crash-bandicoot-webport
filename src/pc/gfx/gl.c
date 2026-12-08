@@ -1677,11 +1677,7 @@ static void GLDrawBg() {
     /* fill bg color(s) */
     header = (zone_header*)cur_zone->items[0];
     fh = header->vram_fill_height;
-    if (web_nofog) {
-      /* rope bridge levels without their white fog: a dark dusk color behind */
-      GLDrawRect(0, 12+0, 512, 216, 40, 46, 66);
-    }
-    else if (cur_display_flags & 0x2000) {
+    if (cur_display_flags & 0x2000) {
       fill = vram_fill_color;
       GLDrawRect(0,  12+0, 512,     fh, fill.r, fill.g, fill.b); /* top color */
       fill = header->vram_fill;
