@@ -902,6 +902,7 @@ void GfxResetCam(vec *trans) {
 }
 
 // not a separate func
+int web_nofog; /* the rope bridge levels: their white fog and mist removed */
 static inline int GfxCalcObjectZoneMatrices(
   gool_object *obj,
   int flag,
@@ -918,6 +919,7 @@ static inline int GfxCalcObjectZoneMatrices(
   switch (header->unknown_a) { /* TODO: rename 'unknown_a' to 'shader'? */
   case 2:
     z=max((r_trans->z-dword_800618B8)*8, 0);
+    if (web_nofog) { z=0; }
     if (z > 0x7FFF) { return 0; }
     /* TODO: add calculated z value to 'ambient' zone colors (at 0x318) */
     for (i=0;i<12;i++) {
@@ -1563,6 +1565,7 @@ static inline void GfxGetFar(int *far, int *shamt) {
   header=(zone_header*)cur_zone->items[0];
   visibility_depth=header->visibility_depth;
   lid=ns.ldat->lid;
+  web_nofog = lid == LID_ROADTONOWHERE || lid == LID_THEHIGHROAD;
   if (lid == LID_ROADTONOWHERE || lid == LID_THEHIGHROAD) {
     _far=((visibility_depth-(3200*fog_z))>>8)-1600;
 #ifdef __EMSCRIPTEN__

@@ -1282,6 +1282,7 @@ static int GLTriVerts(poly3i *poly, gl_tri_ext *e, float *xs, float *ys, float *
    The haze takes the color of the sky (the top fill color) where the level
    has one, else the zone's far color. Zones that already have the game's
    own fog, or are dark, get no extra haze. */
+extern int web_nofog;
 static void GLSetSceneUniforms() {
   zone_header *header;
   float range, mx, amount;
@@ -1296,7 +1297,7 @@ static void GLSetSceneUniforms() {
   if (range <= 0) { range = 12000.0f; }
   amount = 0.4f;
   if (header->flags & (ZONE_FLAG_FOG | ZONE_FLAG_DARK2 | ZONE_FLAG_LIGHTNING)) { amount = 0; }
-  if (!(enh_flags & ENH_FOG) || !(enh_flags & ENH_PERSP)) { amount = 0; }
+  if (!(enh_flags & ENH_FOG) || !(enh_flags & ENH_PERSP) || web_nofog) { amount = 0; }
   glUniform4f(gl_u_fog, gl_fog_rgb[0], gl_fog_rgb[1], gl_fog_rgb[2], amount);
   glUniform2f(gl_u_fogrange, range*0.4f, range*1.05f);
   glUniform1f(gl_u_time, (float)(emscripten_get_now() / 1000.0));
@@ -1340,6 +1341,11 @@ void GLDrawPrims(void *data, int count) {
       - min(min(poly->verts[0].x, poly->verts[1].x), poly->verts[2].x) > 1023
      || max3(poly->verts[0].y, poly->verts[1].y, poly->verts[2].y)
       - min(min(poly->verts[0].y, poly->verts[1].y), poly->verts[2].y) > 511)
+      continue;
+    /* rope bridge levels: the screen-wide mist layers are left out */
+    if (web_nofog && (poly->flags & 3) == 1
+     && max3(poly->verts[0].x, poly->verts[1].x, poly->verts[2].x)
+      - min(min(poly->verts[0].x, poly->verts[1].x), poly->verts[2].x) > 300)
       continue;
     poly_mode = poly->type == 3 ? GL_LINES : GL_TRIANGLES; /* type 3 = wireframe */
     vert_count = poly->type == 3 ? 6 : 3;
@@ -1669,7 +1675,11 @@ static void GLDrawBg() {
     /* fill bg color(s) */
     header = (zone_header*)cur_zone->items[0];
     fh = header->vram_fill_height;
-    if (cur_display_flags & 0x2000) {
+    if (web_nofog) {
+      /* rope bridge levels without their white fog: a dark dusk color behind */
+      GLDrawRect(0, 12+0, 512, 216, 40, 46, 66);
+    }
+    else if (cur_display_flags & 0x2000) {
       fill = vram_fill_color;
       GLDrawRect(0,  12+0, 512,     fh, fill.r, fill.g, fill.b); /* top color */
       fill = header->vram_fill;
