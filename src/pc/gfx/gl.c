@@ -1283,11 +1283,13 @@ static int GLTriVerts(poly3i *poly, gl_tri_ext *e, float *xs, float *ys, float *
    has one, else the zone's far color. Zones that already have the game's
    own fog, or are dark, get no extra haze. */
 extern int web_nofog;
+extern ns_struct ns;
 static void GLSetSceneUniforms() {
   zone_header *header;
   float range, mx, amount;
   rgb8 c;
 
+  web_nofog = ns.ldat && (ns.ldat->lid == LID_ROADTONOWHERE || ns.ldat->lid == LID_THEHIGHROAD);
   if (!cur_zone) { return; }
   header = (zone_header*)cur_zone->items[0];
   if (cur_display_flags & 0x2000) { c = vram_fill_color; }
