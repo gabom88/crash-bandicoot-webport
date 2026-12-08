@@ -744,3 +744,20 @@ body.debug-on { --side: min(340px, 42vw); }
   background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--text, #fff);
   font-weight: 700; pointer-events: none; box-shadow: 0 8px 24px #0009;
 }
+
+/* the menu's buttons at the bottom */
+.menu-footer #opt-quit, .menu-footer #opt-log { display: inline-flex; align-items: center; gap: .45rem; font-size: .88rem; }
+/* the leave confirmation covers the whole window (the menu may be scrolled) */
+#quit-confirm { position: fixed; border-radius: 0; }
+
+/* launcher on a phone held sideways: a smaller hero so Play stays in view */
+@media (orientation: landscape) and (max-height: 560px) {
+  .launcher-hero { position: relative; top: 0; padding: .8rem 1rem 1rem; }
+  .cover-stage { margin-top: .35rem; }
+  .cover-art, .cover-art.p2 { height: clamp(4.5rem, 24dvh, 7.5rem); }
+  .logo-main { font-size: clamp(1.4rem, 5vh, 2rem); }
+  .logo-sub { margin-top: .2rem; }
+  .tagline { display: none; }
+  .launch-actions { margin-top: .7rem; gap: .5rem; }
+  .play-btn { min-height: 3rem; font-size: 1.1rem; }
+}
