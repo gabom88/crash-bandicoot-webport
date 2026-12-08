@@ -1137,8 +1137,15 @@ int NSClose(void *en_ref, int count) {
   nsd_pte* pte;
   int pgid;
   ref = (entry_ref*)en_ref;
-  if (ref->is_eid)
+  if (ref->is_eid) {
+#ifdef __EMSCRIPTEN__
+    pte = NSProbeSafe(ref->eid); /* see NSOpen */
+    if (ISERRORCODE(pte)) { return 0; }
+    ref->pte = pte;
+#else
     pte = ref->pte = NSProbe(ref->eid);
+#endif
+  }
   else
     pte = ref->pte;
   if (pte->pgid & 1)
@@ -1442,6 +1449,9 @@ void NSInit(ns_struct *nss, uint32_t lid) {
 #endif
 #else
   nsd = (struct _nsd*)NSFileRead(filename, 0);
+#endif
+#ifdef __EMSCRIPTEN__
+  if (!nsd) { printf("NSInit: cannot read %s (level 0x%x)\n", filename, lid); }
 #endif
   nss->nsd = nsd;
   /* record pointers to nsd data */

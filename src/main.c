@@ -228,6 +228,14 @@ void CoreLoop(lid_t lid) {
         bonus_return = 0;
         bonus_return2 = 0;
       }
+#ifdef __EMSCRIPTEN__
+      { /* a level the game files do not have (reachable only out of bounds): restart this one */
+        extern char *NSGetFilename(int type, uint32_t lid);
+        FILE *f = fopen(NSGetFilename(0, lid), "rb");
+        if (f) { fclose(f); }
+        else { printf("no level 0x%x, restarting 0x%x\n", (int)lid, (int)ns.lid); lid = ns.lid; bonus_return = 0; bonus_return2 = 0; }
+      }
+#endif
       ns.draw_skip_counter = 2;
       NSKill(&ns);
       paused = 0;
