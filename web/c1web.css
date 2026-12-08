@@ -244,6 +244,8 @@ body:not(.playing) main { padding: calc(clamp(1.25rem, 4dvh, 3rem) + var(--safe-
 .mod-item > select, .mod-item > .seg { grid-column: 2; }
 .mod-item > select { min-height: 40px; padding-block: .4rem; font-size: .85rem; }
 .mod-item > label:not(.switch-row) ~ p { grid-column: 1 / -1; margin-top: .3rem; }
+.mod-item > #mod-masks + .seg, .mod-item > .seg:has(+ #mod-masks), .mod-item:has(#mod-masks) > .seg { grid-column: 1 / -1; width: 100%; margin-top: .45rem; }
+.mod-item:has(#mod-masks) > .seg > * { flex: 1; min-width: 0; }
 .mod-wide { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--accent) 33%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), #ffffff05 60%); }
 .mod-badge { margin-left: .35rem; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); background: var(--accent); padding: .12rem .45rem; border-radius: 99px; vertical-align: .15em; }
 

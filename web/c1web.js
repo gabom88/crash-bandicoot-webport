@@ -1313,8 +1313,8 @@
       renderBinds();
       return;
     }
-    /* F12: fullscreen, in the launcher too */
-    if (e.code === 'F12' && !isTypingTarget(e.target)) {
+    /* F10: fullscreen, in the launcher too */
+    if (e.code === 'F10' && !isTypingTarget(e.target)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (down && !e.repeat) { toggleFullscreen(); }

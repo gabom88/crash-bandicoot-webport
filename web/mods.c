@@ -170,3 +170,4 @@ EMSCRIPTEN_KEEPALIVE int *WebObjectCounts(void) {
     GoolObjectHandleTraverseTreePreorder((gool_object*)&handles[i], WebCountOne, i + 1);
   return web_obj_counts;
 }
+
