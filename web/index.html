@@ -166,9 +166,9 @@
             <p>Every level finished, every gem and key collected: the whole island is open. Applies to new games and loaded saves.</p>
           </div>
           <div class="mod-item">
-            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-eye"/></svg></span>
-            <label class="switch-row"><span>Far view, no fog</span><input id="mod-far" type="checkbox" role="switch"></label>
-            <p>Draws farther and turns the fog off.</p>
+            <span class="mod-icon" aria-hidden="true"><svg><use href="#i-chip"/></svg></span>
+            <label class="switch-row"><span>FPS meter</span><input id="mod-fps" type="checkbox" role="switch"></label>
+            <p>Frames per second on screen, with a graph of the last seconds.</p>
           </div>
           <div class="mod-item">
             <span class="mod-icon" aria-hidden="true"><svg><use href="#i-chip"/></svg></span>
@@ -311,6 +311,7 @@
 <div id="touch-layer" class="tc-hidden"></div>
 
 <div id="mod-hud-box" aria-live="off" hidden></div>
+<div id="mod-fps-box" aria-hidden="true" hidden><span id="mod-fps-value">-- FPS</span><canvas id="mod-fps-graph" width="160" height="40"></canvas></div>
 
 <button id="menu-btn" type="button" aria-label="Pause and options" hidden><svg class="menu-ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
 
@@ -346,7 +347,7 @@
       <section class="menu-section">
         <h3>Picture and sound</h3>
         <div class="switch-row seg-row volume-row"><span><svg class="ico" aria-hidden="true"><use href="#i-sound"/></svg> Volume <output id="opt-volume-value">100%</output></span>
-          <input type="range" id="opt-volume" min="0" max="500" step="10" value="100" aria-label="Volume"></div>
+          <input type="range" id="opt-volume" min="0" max="500" step="10" value="500" aria-label="Volume"></div>
         <div class="switch-row seg-row"><span>Picture</span>
           <select id="opt-aspect" data-seg>
             <option value="fill" data-short="Fill">Fill window (wider view)</option>
@@ -369,6 +370,7 @@
             <option value="0" data-short="Off">Off</option>
           </select>
         </div>
+        <label class="switch-row seg-row"><span>Far view, no fog</span><input id="mod-far" type="checkbox" role="switch"></label>
         <label class="switch-row seg-row"><span>Perspective-correct textures</span><input id="opt-enh-1" type="checkbox" role="switch"></label>
         <label class="switch-row seg-row"><span>Steady vertices (no wobble)</span><input id="opt-enh-2" type="checkbox" role="switch"></label>
         <label class="switch-row seg-row"><span>Smooth textures</span><input id="opt-enh-4" type="checkbox" role="switch"></label>

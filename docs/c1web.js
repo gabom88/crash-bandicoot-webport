@@ -1391,10 +1391,11 @@
   /* ---- preferences ---------------------------------------------------- */
 
   var PREFS_KEY = 'c1web.prefs.v1';
-  var prefs = { touch: 'auto', debug: false, volume: 100, aspect: 'fill', res: 0, aa: 1, enh: 32767, enhV: 2, skipIntro: true };
+  var prefs = { touch: 'auto', debug: false, volume: 500, aspect: '4:3', res: 0, aa: 1, enh: 16, enhV: 3, skipIntro: true };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (_) { /* defaults */ }
   /* switches added after a player saved their choices start on */
-  if (prefs.enhV !== 2) { prefs.enh = (isNaN(+prefs.enh) ? 32767 : +prefs.enh) | 32736; prefs.enhV = 2; }
+  /* new defaults (v3): only smooth motion on, original 4:3 picture, volume 500% */
+  if (prefs.enhV !== 3) { prefs.enh = 16; prefs.aspect = '4:3'; prefs.volume = 500; prefs.enhV = 3; }
   function savePrefs() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) { /* ignore */ }
   }
@@ -1986,12 +1987,13 @@
   })();
 
   /* ---- mods (web/mods.c) ------------------------------------------- */
-  var MODS = { 'mod-lives': 'lives', 'mod-masks': 'masks', 'mod-run': 'run', 'mod-double': 'double', 'mod-infjump': 'infjump', 'mod-complete': 'complete', 'mod-far': 'far', 'mod-hud': 'hud' };
+  var MODS = { 'mod-lives': 'lives', 'mod-masks': 'masks', 'mod-run': 'run', 'mod-double': 'double', 'mod-infjump': 'infjump', 'mod-complete': 'complete', 'mod-far': 'far', 'mod-hud': 'hud', 'mod-fps': 'fps' };
   prefs.mods = prefs.mods || {};
   function applyMods() {
     var m = prefs.mods;
     try { Module._WebSetMods(m.lives ? 1 : 0, +m.masks || 0, m.run ? 1 : 0, m.double ? 1 : 0, m.far ? 1 : 0, m.infjump ? 1 : 0, m.complete ? 1 : 0); } catch (_) { /* engine not ready */ }
     $('mod-hud-box').hidden = !(m.hud && playing);
+    $('mod-fps-box').hidden = !(m.fps && playing);
   }
   Object.keys(MODS).forEach(function (id) {
     var el = $(id), key = MODS[id];
@@ -2017,6 +2019,36 @@
     if (text !== hudLast) { box.innerHTML = text; hudLast = text; }
   }
   setInterval(pollHud, 200);
+
+  /* FPS meter: frames drawn by the browser per second, and a graph of the
+     last 40 half-second samples */
+  var fpsSamples = [], fpsCount = 0, fpsStart = 0;
+  function fpsFrame(t) {
+    requestAnimationFrame(fpsFrame);
+    if (!prefs.mods.fps || !playing) { fpsStart = 0; return; }
+    if (!fpsStart) { fpsStart = t; fpsCount = 0; return; }
+    fpsCount++;
+    if (t - fpsStart < 500) { return; }
+    var fps = fpsCount * 1000 / (t - fpsStart);
+    fpsStart = t; fpsCount = 0;
+    fpsSamples.push(fps);
+    if (fpsSamples.length > 40) { fpsSamples.shift(); }
+    var box = $('mod-fps-box');
+    box.hidden = !$('menu').hidden;
+    $('mod-fps-value').textContent = Math.round(fps) + ' FPS';
+    var cv = $('mod-fps-graph'), g = cv.getContext('2d'), w = cv.width, h = cv.height, top = 75;
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = '#ffffff30'; g.lineWidth = 1;
+    [30, 60].forEach(function (v) { var y = h - v / top * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); });
+    g.strokeStyle = fps >= 55 ? '#6fdc6f' : fps >= 28 ? '#f0c040' : '#f05040'; g.lineWidth = 2;
+    g.beginPath();
+    fpsSamples.forEach(function (v, i) {
+      var x = w - (fpsSamples.length - 1 - i) * (w / 39), y = h - Math.min(v, top) / top * h;
+      if (i) { g.lineTo(x, y); } else { g.moveTo(x, y); }
+    });
+    g.stroke();
+  }
+  requestAnimationFrame(fpsFrame);
 
   /* ---- segmented choices (launcher-bardock template) ------------------
      A <select data-seg> is shown as a row of buttons; the select stays the
