@@ -999,6 +999,9 @@ static void SwFogShader(vert_id vert_id, vec *vert, rgb8 *color, sw_transform_st
   world=&params->worlds[world_idx];
   far=world->tag & 0xFFFF;
   shamt=(world->tag >> 16) & 0xFFFF;
+#ifdef __EMSCRIPTEN__
+  { extern int web_mod_nofog; if (web_mod_nofog) { return; } } /* web/mods.c */
+#endif
   if (vert->z > far) { /* transformed z is greater than far value in world tag? */
     /* compute t value for interpolation as distance from far, shifted left by shamt */
     t = (vert->z - far) << shamt; /* 12 bit fractional fixed point */

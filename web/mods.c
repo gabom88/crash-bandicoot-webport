@@ -25,6 +25,7 @@ extern gool_object *crash;
 extern uint32_t frames_elapsed;
 extern pad pads[2];
 
+int web_mod_nofog; /* soft.c: no distance fog */
 static int mod_lives, mod_masks, mod_run, mod_double, mod_far, mod_infjump, mod_complete;
 int web_complete_level = 0x40; /* map entries counted as done by the 100% mod */
 static int god_masks_done; /* masks 3: invincibility given for this life, back to 2 after */
@@ -36,9 +37,9 @@ static int jump_vel;      /* upward speed of Crash's last normal jump */
 static int double_used;   /* the second jump of this jump is spent */
 static gool_object *seen_crash;
 
-EMSCRIPTEN_KEEPALIVE void WebSetMods(int lives, int masks, int run, int dbl, int far, int infjump, int complete) {
+EMSCRIPTEN_KEEPALIVE void WebSetMods(int lives, int masks, int run, int dbl, int far, int infjump, int complete, int nofog) {
   mod_lives = lives; mod_masks = masks; mod_run = run; mod_double = dbl; mod_far = far;
-  mod_infjump = infjump; mod_complete = complete;
+  mod_infjump = infjump; mod_complete = complete; web_mod_nofog = nofog;
 }
 
 /* 100% mod: every level done, every gem and key taken */
